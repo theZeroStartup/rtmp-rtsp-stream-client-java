@@ -377,6 +377,7 @@ public abstract class Camera1Base
   @RequiresApi(api = Build.VERSION_CODES.JELLY_BEAN_MR2)
   public void startRecord(@NonNull final String path, @Nullable RecordController.Listener listener)
       throws IOException {
+    Log.d("TAG", "startRecord: " + streaming + " " + videoEncoder.isRunning());
     recordController.startRecord(path, listener);
     if (!streaming) {
       startEncoders();

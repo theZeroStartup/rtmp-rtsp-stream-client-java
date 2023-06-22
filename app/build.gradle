@@ -6,7 +6,7 @@ android {
 
   defaultConfig {
     applicationId "com.pedro.rtpstreamer"
-    minSdkVersion 16
+    minSdkVersion 22
     targetSdkVersion 33
     versionCode version_code
     versionName version_name

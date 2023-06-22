@@ -416,6 +416,7 @@ public abstract class Camera2Base implements GetAacData, GetVideoData, GetMicrop
    */
   public void startRecord(@NonNull String path, @Nullable RecordController.Listener listener)
       throws IOException {
+    Log.d("TAG", "startRecord: " + streaming + " " + videoEncoder.isRunning());
     recordController.startRecord(path, listener);
     if (!streaming) {
       startEncoders();
@@ -954,6 +955,7 @@ public abstract class Camera2Base implements GetAacData, GetVideoData, GetMicrop
     cameraManager.tapToFocus(event);
   }
 
+  @RequiresApi(api = Build.VERSION_CODES.LOLLIPOP)
   public GlInterface getGlInterface() {
     if (glInterface != null) {
       return glInterface;

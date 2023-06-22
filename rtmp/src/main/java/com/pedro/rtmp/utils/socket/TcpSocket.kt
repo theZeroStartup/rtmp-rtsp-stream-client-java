@@ -16,6 +16,7 @@
 
 package com.pedro.rtmp.utils.socket
 
+import android.util.Log
 import com.pedro.rtmp.utils.TLSSocketFactory
 import java.io.*
 import java.net.InetSocketAddress
@@ -51,6 +52,7 @@ class TcpSocket(private val host: String, private val port: Int, private val sec
     } else {
       socket = Socket()
       val socketAddress: SocketAddress = InetSocketAddress(host, port)
+      Log.d("RtmpClient", "connect: $host $port")
       socket.connect(socketAddress, timeout)
     }
     output = socket.getOutputStream()

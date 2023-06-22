@@ -117,6 +117,11 @@ public class Camera2ApiManager extends CameraDevice.StateCallback {
     cameraManager = (CameraManager) context.getSystemService(Context.CAMERA_SERVICE);
   }
 
+  public Camera2ApiManager(Context context, TextureView textureView) {
+    cameraManager = (CameraManager) context.getSystemService(Context.CAMERA_SERVICE);
+    this.textureView = textureView;
+  }
+
   public void prepareCamera(SurfaceView surfaceView, Surface surface, int fps) {
     this.surfaceView = surfaceView;
     this.surfaceEncoder = surface;
@@ -219,6 +224,10 @@ public class Camera2ApiManager extends CameraDevice.StateCallback {
     try {
       builderInputSurface = cameraDevice.createCaptureRequest(CameraDevice.TEMPLATE_PREVIEW);
       for (Surface surface : surfaces) if (surface != null) builderInputSurface.addTarget(surface);
+      builderInputSurface.set(CaptureRequest.CONTROL_AE_MODE, CameraMetadata.CONTROL_AE_MODE_OFF);
+      builderInputSurface.set(CaptureRequest.CONTROL_AWB_MODE, CameraMetadata.CONTROL_AWB_MODE_AUTO);
+      /** In order to use the next line, the CONTROL_AE_MODE value should be set to CONTROL_AE_MODE_OFF */
+      builderInputSurface.set(CaptureRequest.SENSOR_EXPOSURE_TIME, 20000000L); //1000000 - 1ms
       setModeAuto(builderInputSurface);
       adaptFpsRange(fps, builderInputSurface);
       return builderInputSurface.build();
@@ -560,6 +569,7 @@ public class Camera2ApiManager extends CameraDevice.StateCallback {
         builderInputSurface.set(CaptureRequest.CONTROL_MODE, CameraMetadata.CONTROL_MODE_AUTO);
         builderInputSurface.set(CaptureRequest.CONTROL_AF_MODE, CaptureRequest.CONTROL_AF_MODE_AUTO);
         builderInputSurface.set(CaptureRequest.CONTROL_AF_TRIGGER, CameraMetadata.CONTROL_AF_TRIGGER_START);
+        builderInputSurface.set(CaptureRequest.SENSOR_EXPOSURE_TIME, 200000000L); //1000000 - 1ms
         cameraCaptureSession.setRepeatingRequest(builderInputSurface.build(),
             faceDetectionEnabled ? cb : null, null);
       } catch (Exception e) {

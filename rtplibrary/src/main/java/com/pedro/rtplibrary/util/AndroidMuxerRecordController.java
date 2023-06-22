@@ -47,6 +47,7 @@ public class AndroidMuxerRecordController extends BaseRecordController {
   @Override
   @RequiresApi(api = Build.VERSION_CODES.JELLY_BEAN_MR2)
   public void startRecord(@NonNull String path, @Nullable Listener listener) throws IOException {
+    Log.d("TAG", "startRecord: " + path + " " + (listener == null));
     mediaMuxer = new MediaMuxer(path, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4);
     this.listener = listener;
     status = Status.STARTED;
@@ -86,6 +87,7 @@ public class AndroidMuxerRecordController extends BaseRecordController {
   @Override
   @RequiresApi(api = Build.VERSION_CODES.JELLY_BEAN_MR2)
   public void recordVideo(ByteBuffer videoBuffer, MediaCodec.BufferInfo videoInfo) {
+    Log.d("TAG", "recordVideo: " + videoBuffer + " " + status);
     if (status == Status.STARTED && videoFormat != null && (audioFormat != null || isOnlyVideo)) {
       if (videoInfo.flags == MediaCodec.BUFFER_FLAG_KEY_FRAME || isKeyFrame(videoBuffer)) {
         videoTrack = mediaMuxer.addTrack(videoFormat);
