@@ -5,7 +5,7 @@ android {
   compileSdkVersion 33
 
   defaultConfig {
-    applicationId "com.pedro.rtpstreamer"
+    applicationId "com.zero.rtpstreamer"
     minSdkVersion 22
     targetSdkVersion 33
     versionCode version_code
