@@ -227,7 +227,9 @@ public class Camera2ApiManager extends CameraDevice.StateCallback {
       builderInputSurface.set(CaptureRequest.CONTROL_AE_MODE, CameraMetadata.CONTROL_AE_MODE_OFF);
       builderInputSurface.set(CaptureRequest.CONTROL_AWB_MODE, CameraMetadata.CONTROL_AWB_MODE_AUTO);
       /** In order to use the next line, the CONTROL_AE_MODE value should be set to CONTROL_AE_MODE_OFF */
-      builderInputSurface.set(CaptureRequest.SENSOR_EXPOSURE_TIME, 20000000L); //1000000 - 1ms
+      builderInputSurface.set(CaptureRequest.SENSOR_EXPOSURE_TIME, 200000000L); //1000000 - 1ms
+      builderInputSurface.set(CaptureRequest.SENSOR_SENSITIVITY, 100);
+      builderInputSurface.set(CaptureRequest.SENSOR_FRAME_DURATION, 200000000L);
       setModeAuto(builderInputSurface);
       adaptFpsRange(fps, builderInputSurface);
       return builderInputSurface.build();
