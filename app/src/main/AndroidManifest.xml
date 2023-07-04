@@ -42,7 +42,6 @@
     <activity
         android:name="com.zero.rtpstreamer.openglexample.OpenGlRtmpActivity"
         android:label="@string/opengl_rtmp"
-        android:screenOrientation="portrait"
         />
   </application>
 
