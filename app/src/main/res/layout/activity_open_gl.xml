@@ -3,63 +3,80 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:id="@+id/activity_example_rtmp"
     android:layout_width="match_parent"
-    android:layout_height="match_parent"
-    >
-  <com.zero.rtplibrary.view.OpenGlView
-      android:layout_width="match_parent"
-      android:layout_height="match_parent"
-      android:id="@+id/surfaceView"
-      app:keepAspectRatio="true"
-      app:aspectRatioMode="adjust"
-      app:AAEnabled="false"
-      app:numFilters="1"
-      app:isFlipHorizontal="false"
-      app:isFlipVertical="false"
-      />
+    android:layout_height="match_parent">
 
-  <EditText
-      android:textColor="@color/appColor"
-      android:textColorHint="@color/appColor"
-      android:inputType="textUri"
-      android:layout_width="match_parent"
-      android:layout_height="wrap_content"
-      android:gravity="center"
-      android:layout_margin="20dp"
-      android:id="@+id/et_rtp_url"
-      app:layout_constraintTop_toTopOf="parent"
-      />
+    <com.zero.rtplibrary.view.OpenGlView
+        android:id="@+id/surfaceView"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        app:AAEnabled="false"
+        app:aspectRatioMode="adjust"
+        app:isFlipHorizontal="false"
+        app:isFlipVertical="false"
+        app:keepAspectRatio="true"
+        app:numFilters="1" />
 
-  <Button
-      android:text="@string/start_record"
-      android:layout_width="wrap_content"
-      android:layout_height="wrap_content"
-      android:id="@+id/b_record"
-      app:layout_constraintBottom_toBottomOf="parent"
-      app:layout_constraintStart_toStartOf="parent"
-      app:layout_constraintEnd_toStartOf="@id/b_start_stop"
-      app:layout_constraintHorizontal_chainStyle="spread"
-      android:layout_marginBottom="20dp"
-      />
+    <EditText
+        android:id="@+id/et_rtp_url"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_margin="20dp"
+        android:gravity="center"
+        android:inputType="textUri"
+        android:textColor="@color/appColor"
+        android:textColorHint="@color/appColor"
+        app:layout_constraintTop_toTopOf="parent" />
 
-  <Button
-      android:text="@string/start_button"
-      android:layout_width="wrap_content"
-      android:layout_height="wrap_content"
-      android:id="@+id/b_start_stop"
-      app:layout_constraintBottom_toBottomOf="parent"
-      app:layout_constraintStart_toEndOf="@id/b_record"
-      app:layout_constraintEnd_toStartOf="@id/switch_camera"
-      android:layout_marginBottom="20dp"
-      />
+    <Button
+        android:id="@+id/b_record"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginBottom="20dp"
+        android:text="@string/start_record"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintEnd_toStartOf="@id/b_start_stop"
+        app:layout_constraintHorizontal_chainStyle="spread"
+        app:layout_constraintStart_toStartOf="parent" />
 
-  <Button
-      android:text="@string/switch_camera_button"
-      android:layout_width="wrap_content"
-      android:layout_height="wrap_content"
-      android:id="@+id/switch_camera"
-      app:layout_constraintBottom_toBottomOf="parent"
-      app:layout_constraintEnd_toEndOf="parent"
-      app:layout_constraintStart_toEndOf="@id/b_start_stop"
-      android:layout_marginBottom="20dp"
-      />
+    <Button
+        android:id="@+id/b_start_stop"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginBottom="20dp"
+        android:text="@string/start_button"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintEnd_toStartOf="@id/switch_camera"
+        app:layout_constraintStart_toEndOf="@id/b_record" />
+
+    <ImageView
+        android:id="@+id/addZoomBtn"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginBottom="16dp"
+        android:src="@drawable/add_circle_black_24dp"
+        app:layout_constraintBottom_toTopOf="@id/unzoomBtn"
+        app:layout_constraintEnd_toEndOf="@id/unzoomBtn"
+        app:layout_constraintWidth_min="40dp"
+        app:tint="@color/appColor" />
+
+    <ImageView
+        android:id="@+id/unzoomBtn"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginBottom="16dp"
+        android:src="@drawable/remove_circle_black_24dp"
+        app:layout_constraintBottom_toTopOf="@id/switch_camera"
+        app:layout_constraintEnd_toEndOf="@id/switch_camera"
+        app:layout_constraintWidth_min="40dp"
+        app:tint="@color/appColor" />
+
+    <Button
+        android:id="@+id/switch_camera"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginBottom="20dp"
+        android:text="@string/switch_camera_button"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toEndOf="@id/b_start_stop" />
 </androidx.constraintlayout.widget.ConstraintLayout>

@@ -31,6 +31,7 @@ import android.view.View;
 import android.view.WindowManager;
 import android.widget.Button;
 import android.widget.EditText;
+import android.widget.ImageView;
 import android.widget.Toast;
 import androidx.annotation.RequiresApi;
 import androidx.appcompat.app.AppCompatActivity;
@@ -97,7 +98,6 @@ import java.util.Locale;
  * {@link com.zero.rtplibrary.base.Camera1Base}
  * {@link com.zero.rtplibrary.rtmp.RtmpCamera1}
  */
-@RequiresApi(api = Build.VERSION_CODES.JELLY_BEAN_MR2)
 public class OpenGlRtmpActivity extends AppCompatActivity
     implements ConnectCheckerRtmp, View.OnClickListener, SurfaceHolder.Callback,
     View.OnTouchListener {
@@ -105,6 +105,8 @@ public class OpenGlRtmpActivity extends AppCompatActivity
   private RtmpCamera2 rtmpCamera2;
   private Button button;
   private Button bRecord;
+  private ImageView zoom;
+  private ImageView unzoom;
   private EditText etUrl;
 
   private String currentDateAndTime = "";
@@ -123,6 +125,10 @@ public class OpenGlRtmpActivity extends AppCompatActivity
     button.setOnClickListener(this);
     bRecord = findViewById(R.id.b_record);
     bRecord.setOnClickListener(this);
+    zoom = findViewById(R.id.addZoomBtn);
+    zoom.setOnClickListener(this);
+    unzoom = findViewById(R.id.unzoomBtn);
+    unzoom.setOnClickListener(this);
     Button switchCamera = findViewById(R.id.switch_camera);
     switchCamera.setOnClickListener(this);
     etUrl = findViewById(R.id.et_rtp_url);
@@ -412,6 +418,12 @@ public class OpenGlRtmpActivity extends AppCompatActivity
   @Override
   public void onClick(View view) {
     switch (view.getId()) {
+      case R.id.addZoomBtn:
+        rtmpCamera2.setZoom(rtmpCamera2.getZoom() + 1);
+        break;
+      case R.id.unzoomBtn:
+        rtmpCamera2.setZoom(rtmpCamera2.getZoom() - 1);
+        break;
       case R.id.b_start_stop:
         if (!rtmpCamera2.isStreaming()) {
           if (rtmpCamera2.isRecording()
