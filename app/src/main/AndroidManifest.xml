@@ -24,6 +24,7 @@
       android:usesCleartextTraffic="true"
       android:allowBackup="true"
       android:icon="@mipmap/ic_launcher"
+      android:name=".BaseApplication"
       android:supportsRtl="true"
       android:theme="@style/AppTheme"
       >
@@ -42,6 +43,7 @@
     <activity
         android:name="com.zero.rtpstreamer.openglexample.OpenGlRtmpActivity"
         android:label="@string/opengl_rtmp"
+        android:screenOrientation="portrait"
         />
   </application>
 

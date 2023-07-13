@@ -4,7 +4,6 @@ import android.os.Build
 import android.util.Size
 import androidx.annotation.RequiresApi
 
-@RequiresApi(Build.VERSION_CODES.LOLLIPOP)
 object Camera2ResolutionCalculator {
 
   fun getOptimalResolution(actualResolution: Size, resolutionsSupported: Array<Size>): Size {

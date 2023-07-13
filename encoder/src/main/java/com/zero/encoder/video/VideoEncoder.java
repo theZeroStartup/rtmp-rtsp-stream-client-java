@@ -56,8 +56,8 @@ public class VideoEncoder extends BaseEncoder implements GetCameraData {
   //surface to buffer encoder
   private Surface inputSurface;
 
-  private int width = 640;
-  private int height = 480;
+  private int width = 3840;
+  private int height = 2160;
   private int fps = 30;
   private int bitRate = 1200 * 1024; //in kbps
   private int rotation = 90;

@@ -57,6 +57,8 @@ import java.util.concurrent.Semaphore;
 import static android.hardware.camera2.CameraMetadata.LENS_FACING_FRONT;
 import static com.zero.encoder.input.video.CameraHelper.*;
 
+import com.zero.encoder.utils.CompareSizesByArea;
+
 /**
  * Created by pedro on 4/03/17.
  *
@@ -227,9 +229,9 @@ public class Camera2ApiManager extends CameraDevice.StateCallback {
       builderInputSurface.set(CaptureRequest.CONTROL_AE_MODE, CameraMetadata.CONTROL_AE_MODE_OFF);
       builderInputSurface.set(CaptureRequest.CONTROL_AWB_MODE, CameraMetadata.CONTROL_AWB_MODE_AUTO);
       /** In order to use the next line, the CONTROL_AE_MODE value should be set to CONTROL_AE_MODE_OFF */
-      builderInputSurface.set(CaptureRequest.SENSOR_EXPOSURE_TIME, 200000000L); //1000000 - 1ms
-      builderInputSurface.set(CaptureRequest.SENSOR_SENSITIVITY, 100);
-      builderInputSurface.set(CaptureRequest.SENSOR_FRAME_DURATION, 200000000L);
+      builderInputSurface.set(CaptureRequest.SENSOR_EXPOSURE_TIME, 100000000L); //1000000 - 1ms
+      builderInputSurface.set(CaptureRequest.SENSOR_SENSITIVITY, 200);
+      builderInputSurface.set(CaptureRequest.SENSOR_FRAME_DURATION, 10000000L);
       setModeAuto(builderInputSurface);
       adaptFpsRange(fps, builderInputSurface);
       return builderInputSurface.build();
@@ -372,7 +374,8 @@ public class Camera2ApiManager extends CameraDevice.StateCallback {
           characteristics.get(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP);
       if (streamConfigurationMap == null) return new Size[0];
       Size[] outputSizes = streamConfigurationMap.getOutputSizes(SurfaceTexture.class);
-      return outputSizes != null ? outputSizes : new Size[0];
+      Size largestSize = Collections.max(Arrays.asList(outputSizes), new CompareSizesByArea());
+      return largestSize != null ? new Size[] {largestSize} : new Size[0];
     } catch (CameraAccessException | NullPointerException e) {
       Log.e(TAG, "Error", e);
       return new Size[0];
@@ -1028,6 +1031,7 @@ public class Camera2ApiManager extends CameraDevice.StateCallback {
     imageReader.setOnImageAvailableListener(reader -> {
       Image image = reader.acquireLatestImage();
       if (image != null) {
+        //Todo
         listener.onImageAvailable(image);
         image.close();
       }
