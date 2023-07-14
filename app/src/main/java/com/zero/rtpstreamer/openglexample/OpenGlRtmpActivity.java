@@ -19,6 +19,8 @@ package com.zero.rtpstreamer.openglexample;
 import android.graphics.BitmapFactory;
 import android.graphics.Color;
 import android.graphics.SurfaceTexture;
+import android.hardware.camera2.CameraCharacteristics;
+import android.media.ExifInterface;
 import android.media.Image;
 import android.media.MediaPlayer;
 import android.os.Build;
@@ -464,7 +466,7 @@ public class OpenGlRtmpActivity extends AppCompatActivity
               if (rtmpCamera2.prepareAudio() && rtmpCamera2.prepareVideo()) {
                 rtmpCamera2.startRecord(
                     folder.getAbsolutePath() + "/" + currentDateAndTime + ".mp4");
-                rtmpCamera2.addImageListener(2, this);
+                rtmpCamera2.addImageListener(4, this);
                 bRecord.setText(R.string.stop_record);
                 Toast.makeText(this, "Recording... ", Toast.LENGTH_SHORT).show();
               } else {
@@ -547,9 +549,16 @@ public class OpenGlRtmpActivity extends AppCompatActivity
     byte[] bytes = new byte[buffer.remaining()];
     buffer.get(bytes);
 
+//    int rotation = getWindowManager().getDefaultDisplay().getRotation();
+//    int sensorOrientation = cameraManager.getCameraCharacteristics("0").get(CameraCharacteristics.SENSOR_ORIENTATION);
+//    int jpegOrientation = getJpegOrientation(sensorOrientation, rotation);
+
     File imageFile = createImageFile();
     try (FileOutputStream output = new FileOutputStream(imageFile)) {
       output.write(bytes);
+      ExifInterface exifInterface = new ExifInterface(imageFile.getAbsolutePath());
+      exifInterface.setAttribute(ExifInterface.TAG_ORIENTATION, Integer.toString(0));
+      exifInterface.saveAttributes();
       Log.d("TAG", "Image saved: " + imageFile.getAbsolutePath());
     } catch (IOException e) {
       Log.d("TAG", "saveImageToFile: " + e.getMessage());
@@ -563,4 +572,9 @@ public class OpenGlRtmpActivity extends AppCompatActivity
     String imageFileName = "IMG_" + timestamp + ".jpg";
     return new File(folder, imageFileName);
   }
+
+//  private int getJpegOrientation(int sensorOrientation, int rotation) {
+//    int deviceOrientation = ORIENTATIONS.get(rotation);
+//    return (sensorOrientation + deviceOrientation + 360) % 360;
+//  }
 }

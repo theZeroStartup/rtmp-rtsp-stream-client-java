@@ -174,29 +174,18 @@ public class Camera2ApiManager extends CameraDevice.StateCallback {
     try {
       final List<Surface> listSurfaces = new ArrayList<>();
       Surface preview = addPreviewSurface();
-      captureRequestBuilder = cameraDevice.createCaptureRequest(CameraDevice.TEMPLATE_RECORD);
-
-      if (preview != null) {
-        listSurfaces.add(preview);
-        captureRequestBuilder.addTarget(preview);
-      }
-      if (surfaceEncoder != preview && surfaceEncoder != null) {
-        listSurfaces.add(surfaceEncoder);
-        captureRequestBuilder.addTarget(surfaceEncoder);
-      }
-      if (imageReader != null) {
-        captureRequestBuilder.addTarget(imageReader.getSurface());
-        listSurfaces.add(imageReader.getSurface());
-      }
-
+      if (preview != null) listSurfaces.add(preview);
+      if (surfaceEncoder != preview && surfaceEncoder != null) listSurfaces.add(surfaceEncoder);
+      if (imageReader != null) listSurfaces.add(imageReader.getSurface());
       cameraDevice.createCaptureSession(listSurfaces, new CameraCaptureSession.StateCallback() {
         @Override
         public void onConfigured(@NonNull CameraCaptureSession cameraCaptureSession) {
           Camera2ApiManager.this.cameraCaptureSession = cameraCaptureSession;
           try {
-            if (captureRequestBuilder != null) {
-              cameraCaptureSession.setRepeatingRequest(captureRequestBuilder.build(),
-                  faceDetectionEnabled ? cb : null, cameraHandler);
+            CaptureRequest captureRequest = drawSurface(listSurfaces);
+            if (captureRequest != null) {
+              cameraCaptureSession.setRepeatingRequest(captureRequest,
+                      faceDetectionEnabled ? cb : null, cameraHandler);
               Log.i(TAG, "Camera configured");
             } else {
               Log.e(TAG, "Error, captureRequest is null");

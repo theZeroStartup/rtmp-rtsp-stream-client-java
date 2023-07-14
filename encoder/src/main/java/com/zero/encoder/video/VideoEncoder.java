@@ -60,7 +60,7 @@ public class VideoEncoder extends BaseEncoder implements GetCameraData {
   private int height = 2160;
   private int fps = 30;
   private int bitRate = 1200 * 1024; //in kbps
-  private int rotation = 90;
+  private int rotation = 0;
   private int iFrameInterval = 2;
   //for disable video
   private final FpsLimiter fpsLimiter = new FpsLimiter();
