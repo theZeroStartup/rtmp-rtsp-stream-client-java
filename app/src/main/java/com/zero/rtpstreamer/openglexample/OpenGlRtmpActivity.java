@@ -19,9 +19,12 @@ package com.zero.rtpstreamer.openglexample;
 import android.graphics.BitmapFactory;
 import android.graphics.Color;
 import android.graphics.SurfaceTexture;
+import android.media.Image;
 import android.media.MediaPlayer;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Environment;
+import android.util.Log;
 import android.view.Menu;
 import android.view.MenuItem;
 import android.view.MotionEvent;
@@ -79,6 +82,7 @@ import com.zero.encoder.input.gl.render.filters.object.GifObjectFilterRender;
 import com.zero.encoder.input.gl.render.filters.object.ImageObjectFilterRender;
 import com.zero.encoder.input.gl.render.filters.object.SurfaceFilterRender;
 import com.zero.encoder.input.gl.render.filters.object.TextObjectFilterRender;
+import com.zero.encoder.input.video.Camera2ApiManager;
 import com.zero.encoder.input.video.CameraOpenException;
 import com.zero.encoder.utils.gl.TranslateTo;
 import com.zero.rtmp.utils.ConnectCheckerRtmp;
@@ -88,7 +92,9 @@ import com.zero.rtpstreamer.R;
 import com.zero.rtpstreamer.utils.PathUtils;
 
 import java.io.File;
+import java.io.FileOutputStream;
 import java.io.IOException;
+import java.nio.ByteBuffer;
 import java.text.SimpleDateFormat;
 import java.util.Date;
 import java.util.Locale;
@@ -100,7 +106,7 @@ import java.util.Locale;
  */
 public class OpenGlRtmpActivity extends AppCompatActivity
     implements ConnectCheckerRtmp, View.OnClickListener, SurfaceHolder.Callback,
-    View.OnTouchListener {
+    View.OnTouchListener, Camera2ApiManager.ImageCallback {
 
   private RtmpCamera2 rtmpCamera2;
   private Button button;
@@ -458,6 +464,7 @@ public class OpenGlRtmpActivity extends AppCompatActivity
               if (rtmpCamera2.prepareAudio() && rtmpCamera2.prepareVideo()) {
                 rtmpCamera2.startRecord(
                     folder.getAbsolutePath() + "/" + currentDateAndTime + ".mp4");
+                rtmpCamera2.addImageListener(2, this);
                 bRecord.setText(R.string.stop_record);
                 Toast.makeText(this, "Recording... ", Toast.LENGTH_SHORT).show();
               } else {
@@ -477,6 +484,7 @@ public class OpenGlRtmpActivity extends AppCompatActivity
           }
         } else {
           rtmpCamera2.stopRecord();
+          rtmpCamera2.removeImageListener();
           PathUtils.updateGallery(this, folder.getAbsolutePath() + "/" + currentDateAndTime + ".mp4");
           bRecord.setText(R.string.start_record);
           Toast.makeText(this,
@@ -526,5 +534,33 @@ public class OpenGlRtmpActivity extends AppCompatActivity
       return true;
     }
     return false;
+  }
+
+  @Override
+  public void onImageAvailable(Image image) {
+    saveImageToFile(image);
+    image.close();
+  }
+
+  private void saveImageToFile(Image image) {
+    ByteBuffer buffer = image.getPlanes()[0].getBuffer();
+    byte[] bytes = new byte[buffer.remaining()];
+    buffer.get(bytes);
+
+    File imageFile = createImageFile();
+    try (FileOutputStream output = new FileOutputStream(imageFile)) {
+      output.write(bytes);
+      Log.d("TAG", "Image saved: " + imageFile.getAbsolutePath());
+    } catch (IOException e) {
+      Log.d("TAG", "saveImageToFile: " + e.getMessage());
+      e.printStackTrace();
+    }
+  }
+
+  private File createImageFile() {
+    File folder = PathUtils.getImagesPath();
+    String timestamp = new SimpleDateFormat("yyyyMMdd_HHmmss", Locale.getDefault()).format(new Date());
+    String imageFileName = "IMG_" + timestamp + ".jpg";
+    return new File(folder, imageFileName);
   }
 }

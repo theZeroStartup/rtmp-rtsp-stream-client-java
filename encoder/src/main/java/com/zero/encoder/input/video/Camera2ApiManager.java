@@ -18,6 +18,7 @@ package com.zero.encoder.input.video;
 
 import android.annotation.SuppressLint;
 import android.content.Context;
+import android.graphics.ImageFormat;
 import android.graphics.Rect;
 import android.graphics.SurfaceTexture;
 import android.hardware.camera2.CameraAccessException;
@@ -167,21 +168,34 @@ public class Camera2ApiManager extends CameraDevice.StateCallback {
     return prepared;
   }
 
+  CaptureRequest.Builder captureRequestBuilder;
+
   private void startPreview(CameraDevice cameraDevice) {
     try {
       final List<Surface> listSurfaces = new ArrayList<>();
       Surface preview = addPreviewSurface();
-      if (preview != null) listSurfaces.add(preview);
-      if (surfaceEncoder != preview && surfaceEncoder != null) listSurfaces.add(surfaceEncoder);
-      if (imageReader != null) listSurfaces.add(imageReader.getSurface());
+      captureRequestBuilder = cameraDevice.createCaptureRequest(CameraDevice.TEMPLATE_RECORD);
+
+      if (preview != null) {
+        listSurfaces.add(preview);
+        captureRequestBuilder.addTarget(preview);
+      }
+      if (surfaceEncoder != preview && surfaceEncoder != null) {
+        listSurfaces.add(surfaceEncoder);
+        captureRequestBuilder.addTarget(surfaceEncoder);
+      }
+      if (imageReader != null) {
+        captureRequestBuilder.addTarget(imageReader.getSurface());
+        listSurfaces.add(imageReader.getSurface());
+      }
+
       cameraDevice.createCaptureSession(listSurfaces, new CameraCaptureSession.StateCallback() {
         @Override
         public void onConfigured(@NonNull CameraCaptureSession cameraCaptureSession) {
           Camera2ApiManager.this.cameraCaptureSession = cameraCaptureSession;
           try {
-            CaptureRequest captureRequest = drawSurface(listSurfaces);
-            if (captureRequest != null) {
-              cameraCaptureSession.setRepeatingRequest(captureRequest,
+            if (captureRequestBuilder != null) {
+              cameraCaptureSession.setRepeatingRequest(captureRequestBuilder.build(),
                   faceDetectionEnabled ? cb : null, cameraHandler);
               Log.i(TAG, "Camera configured");
             } else {
@@ -1020,18 +1034,17 @@ public class Camera2ApiManager extends CameraDevice.StateCallback {
     running = false;
   }
 
-  public void addImageListener(int width, int height, int format, int maxImages, ImageCallback listener) {
+  public void addImageListener(int width, int height, int maxImages, ImageCallback listener) {
     boolean wasRunning = running;
     closeCamera(false);
     if (wasRunning) closeCamera(false);
     if (imageReader != null) removeImageListener();
     HandlerThread imageThread = new HandlerThread(TAG + " imageThread");
     imageThread.start();
-    imageReader = ImageReader.newInstance(width, height, format, maxImages);
+    imageReader = ImageReader.newInstance(width, height, ImageFormat.JPEG, maxImages);
     imageReader.setOnImageAvailableListener(reader -> {
       Image image = reader.acquireLatestImage();
       if (image != null) {
-        //Todo
         listener.onImageAvailable(image);
         image.close();
       }

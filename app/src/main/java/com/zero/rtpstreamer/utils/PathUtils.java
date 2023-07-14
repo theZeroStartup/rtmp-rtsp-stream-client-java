@@ -38,7 +38,16 @@ public class PathUtils {
 
   public static File getRecordPath() {
     File storageDir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MOVIES);
-    return new File(storageDir.getAbsolutePath() + "/rtmp-rtsp-stream-client-java");
+    return new File(storageDir.getAbsolutePath() + "/Streamer");
+  }
+
+  public static File getImagesPath() {
+    File storageDir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_PICTURES);
+    File dir = new File(storageDir.getAbsolutePath() + "/Streamer");
+    if (!dir.exists()) {
+      dir.mkdir();
+    }
+    return dir;
   }
 
   public static File getRecordPath(Context context) {
@@ -48,8 +57,8 @@ public class PathUtils {
   public static String getPath(final Context context, final Uri uri) {
 
     // DocumentProvider
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.KITKAT && DocumentsContract.isDocumentUri(
-        context, uri)) {
+    if (DocumentsContract.isDocumentUri(
+            context, uri)) {
 
       if (isExternalStorageDocument(uri)) {// ExternalStorageProvider
         final String docId = DocumentsContract.getDocumentId(uri);
