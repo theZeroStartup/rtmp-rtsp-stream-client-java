@@ -49,6 +49,8 @@ import android.view.TextureView;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.annotation.RequiresApi;
+
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -59,6 +61,8 @@ import static android.hardware.camera2.CameraMetadata.LENS_FACING_FRONT;
 import static com.zero.encoder.input.video.CameraHelper.*;
 
 import com.zero.encoder.utils.CompareSizesByArea;
+
+import org.json.JSONException;
 
 /**
  * Created by pedro on 4/03/17.
@@ -106,7 +110,7 @@ public class Camera2ApiManager extends CameraDevice.StateCallback {
   }
 
   public interface ImageCallback {
-    void onImageAvailable(Image image);
+    void onImageAvailable(Image image) throws JSONException, IOException;
   }
 
   private int sensorOrientation = 0;
@@ -225,16 +229,22 @@ public class Camera2ApiManager extends CameraDevice.StateCallback {
     return surface;
   }
 
+  int REQUESTED_CAPTURE_FPS = 60; // Set desired capture fps
+  long REQUESTED_SENSOR_EXPOSURE_TIME = 400000;
+  int REQUESTED_SENSOR_SENSITIVITY = 3200;
+  int REQUESTED_CONTROL_AE_MODE = CameraMetadata.CONTROL_AE_MODE_OFF;
   private CaptureRequest drawSurface(List<Surface> surfaces) {
     try {
       builderInputSurface = cameraDevice.createCaptureRequest(CameraDevice.TEMPLATE_PREVIEW);
       for (Surface surface : surfaces) if (surface != null) builderInputSurface.addTarget(surface);
-      builderInputSurface.set(CaptureRequest.CONTROL_AE_MODE, CameraMetadata.CONTROL_AE_MODE_OFF);
-      builderInputSurface.set(CaptureRequest.CONTROL_AWB_MODE, CameraMetadata.CONTROL_AWB_MODE_AUTO);
+      builderInputSurface.set(CaptureRequest.CONTROL_AE_MODE, REQUESTED_CONTROL_AE_MODE);
+//      builderInputSurface.set(CaptureRequest.CONTROL_AWB_MODE, CameraMetadata.CONTROL_AWB_MODE_AUTO);
       /** In order to use the next line, the CONTROL_AE_MODE value should be set to CONTROL_AE_MODE_OFF */
-      builderInputSurface.set(CaptureRequest.SENSOR_EXPOSURE_TIME, 100000000L); //1000000 - 1ms
-      builderInputSurface.set(CaptureRequest.SENSOR_SENSITIVITY, 200);
-      builderInputSurface.set(CaptureRequest.SENSOR_FRAME_DURATION, 10000000L);
+      builderInputSurface.set(CaptureRequest.SENSOR_EXPOSURE_TIME, REQUESTED_SENSOR_EXPOSURE_TIME); //1000000 - 1ms
+      builderInputSurface.set(CaptureRequest.SENSOR_SENSITIVITY, REQUESTED_SENSOR_SENSITIVITY);
+//      builderInputSurface.set(CaptureRequest.SENSOR_FRAME_DURATION, 10000000L);
+      builderInputSurface.set(CaptureRequest.CONTROL_AE_TARGET_FPS_RANGE,
+              new Range<>(REQUESTED_CAPTURE_FPS, REQUESTED_CAPTURE_FPS));
       setModeAuto(builderInputSurface);
       adaptFpsRange(fps, builderInputSurface);
       return builderInputSurface.build();
@@ -569,6 +579,9 @@ public class Camera2ApiManager extends CameraDevice.StateCallback {
     if (builderInputSurface != null) {
       try {
         //cancel any existing AF trigger (repeated touches, etc.)
+        builderInputSurface.set(CaptureRequest.CONTROL_AE_MODE, REQUESTED_CONTROL_AE_MODE);
+        builderInputSurface.set(CaptureRequest.CONTROL_AWB_MODE, CameraMetadata.CONTROL_AWB_MODE_AUTO);
+
         builderInputSurface.set(CaptureRequest.CONTROL_AF_TRIGGER, CameraMetadata.CONTROL_AF_TRIGGER_CANCEL);
         builderInputSurface.set(CaptureRequest.CONTROL_AF_MODE, CaptureRequest.CONTROL_AF_MODE_OFF);
         cameraCaptureSession.setRepeatingRequest(builderInputSurface.build(),
@@ -577,7 +590,13 @@ public class Camera2ApiManager extends CameraDevice.StateCallback {
         builderInputSurface.set(CaptureRequest.CONTROL_MODE, CameraMetadata.CONTROL_MODE_AUTO);
         builderInputSurface.set(CaptureRequest.CONTROL_AF_MODE, CaptureRequest.CONTROL_AF_MODE_AUTO);
         builderInputSurface.set(CaptureRequest.CONTROL_AF_TRIGGER, CameraMetadata.CONTROL_AF_TRIGGER_START);
-        builderInputSurface.set(CaptureRequest.SENSOR_EXPOSURE_TIME, 200000000L); //1000000 - 1ms
+        builderInputSurface.set(CaptureRequest.SENSOR_EXPOSURE_TIME, REQUESTED_SENSOR_EXPOSURE_TIME); //1000000 - 1ms
+
+        builderInputSurface.set(CaptureRequest.SENSOR_SENSITIVITY, REQUESTED_SENSOR_SENSITIVITY);
+//      builderInputSurface.set(CaptureRequest.SENSOR_FRAME_DURATION, 10000000L);
+        builderInputSurface.set(CaptureRequest.CONTROL_AE_TARGET_FPS_RANGE,
+                new Range<>(REQUESTED_CAPTURE_FPS, REQUESTED_CAPTURE_FPS));
+
         cameraCaptureSession.setRepeatingRequest(builderInputSurface.build(),
             faceDetectionEnabled ? cb : null, null);
       } catch (Exception e) {
@@ -1034,7 +1053,15 @@ public class Camera2ApiManager extends CameraDevice.StateCallback {
     imageReader.setOnImageAvailableListener(reader -> {
       Image image = reader.acquireLatestImage();
       if (image != null) {
-        listener.onImageAvailable(image);
+        try {
+          try {
+            listener.onImageAvailable(image);
+          } catch (JSONException e) {
+            throw new RuntimeException(e);
+          }
+        } catch (IOException e) {
+          throw new RuntimeException(e);
+        }
         image.close();
       }
     }, new Handler(imageThread.getLooper()));

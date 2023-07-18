@@ -36,6 +36,7 @@ dependencies {
 
   //Dagger Hilt -Dependency Injection
   implementation 'com.google.dagger:hilt-android:2.44.2'
+  implementation 'com.google.firebase:firebase-crashlytics-buildtools:2.8.1'
   kapt 'com.google.dagger:hilt-compiler:2.44.2'
 
 

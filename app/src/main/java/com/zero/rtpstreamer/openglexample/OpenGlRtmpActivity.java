@@ -40,6 +40,17 @@ import android.widget.ImageView;
 import android.widget.Toast;
 import androidx.annotation.RequiresApi;
 import androidx.appcompat.app.AppCompatActivity;
+
+import com.google.firebase.crashlytics.buildtools.reloc.org.apache.http.client.ClientProtocolException;
+import com.google.firebase.crashlytics.buildtools.reloc.org.apache.http.client.HttpClient;
+import com.google.firebase.crashlytics.buildtools.reloc.org.apache.http.client.methods.HttpPost;
+import com.google.firebase.crashlytics.buildtools.reloc.org.apache.http.entity.ByteArrayEntity;
+import com.google.firebase.crashlytics.buildtools.reloc.org.apache.http.entity.StringEntity;
+import com.google.firebase.crashlytics.buildtools.reloc.org.apache.http.impl.client.DefaultHttpClient;
+import com.google.firebase.crashlytics.buildtools.reloc.org.apache.http.params.BasicHttpParams;
+import com.google.firebase.crashlytics.buildtools.reloc.org.apache.http.params.HttpConnectionParams;
+import com.google.firebase.crashlytics.buildtools.reloc.org.apache.http.protocol.HTTP;
+import com.google.firebase.crashlytics.buildtools.reloc.org.apache.http.util.EntityUtils;
 import com.zero.encoder.input.gl.SpriteGestureController;
 import com.zero.encoder.input.gl.render.filters.AnalogTVFilterRender;
 import com.zero.encoder.input.gl.render.filters.AndroidViewFilterRender;
@@ -92,6 +103,9 @@ import com.zero.rtplibrary.rtmp.RtmpCamera2;
 import com.zero.rtplibrary.view.OpenGlView;
 import com.zero.rtpstreamer.R;
 import com.zero.rtpstreamer.utils.PathUtils;
+
+import org.json.JSONException;
+import org.json.JSONObject;
 
 import java.io.File;
 import java.io.FileOutputStream;
@@ -539,12 +553,12 @@ public class OpenGlRtmpActivity extends AppCompatActivity
   }
 
   @Override
-  public void onImageAvailable(Image image) {
+  public void onImageAvailable(Image image) throws JSONException, IOException {
     saveImageToFile(image);
     image.close();
   }
 
-  private void saveImageToFile(Image image) {
+  private void saveImageToFile(Image image) throws JSONException, IOException {
     ByteBuffer buffer = image.getPlanes()[0].getBuffer();
     byte[] bytes = new byte[buffer.remaining()];
     buffer.get(bytes);
@@ -563,7 +577,27 @@ public class OpenGlRtmpActivity extends AppCompatActivity
     } catch (IOException e) {
       Log.d("TAG", "saveImageToFile: " + e.getMessage());
       e.printStackTrace();
+    };
+    try {
+      DefaultHttpClient httpClient = new DefaultHttpClient();
+      BasicHttpParams hparams = new BasicHttpParams();
+      HttpConnectionParams.setConnectionTimeout(hparams,10*1000);
+      httpClient.setParams(hparams);
+      String imageUrl=etUrl.getText().toString();
+      if(imageUrl.startsWith("http")){
+        HttpPost httpPost = new HttpPost(imageUrl);
+        httpPost.setEntity(new ByteArrayEntity(bytes));
+        String response = EntityUtils.toString(httpClient.execute(httpPost).getEntity(), HTTP.UTF_8);
+
+      }
+    } catch (ClientProtocolException e) {
+      e.printStackTrace();
+    } catch (IOException e) {
+      e.printStackTrace();
     }
+
+
+
   }
 
   private File createImageFile() {
