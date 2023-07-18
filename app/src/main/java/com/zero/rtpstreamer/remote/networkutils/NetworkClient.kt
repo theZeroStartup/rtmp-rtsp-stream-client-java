@@ -20,7 +20,6 @@ sealed class NetworkClient (
         sharedPrefDelegate: SharedPrefDelegate
         ) : NetworkClient(connectionTimeoutSeconds, readTimeoutSeconds, sharedPrefDelegate)
 
-
     private val httpClientBuilder: OkHttpClient.Builder by lazy {
         OkHttpClient.Builder().apply {
             connectTimeout(connectionTimeoutSeconds, TimeUnit.SECONDS)

@@ -16,19 +16,17 @@
 
 package com.zero.rtpstreamer.openglexample;
 
-import android.content.pm.ActivityInfo;
-import android.content.res.Configuration;
-import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.Color;
-import android.graphics.Matrix;
 import android.graphics.SurfaceTexture;
+import android.hardware.camera2.CameraCharacteristics;
 import android.media.ExifInterface;
 import android.media.Image;
 import android.media.MediaPlayer;
+import android.os.Build;
 import android.os.Bundle;
+import android.os.Environment;
 import android.util.Log;
-import android.util.SparseIntArray;
 import android.view.Menu;
 import android.view.MenuItem;
 import android.view.MotionEvent;
@@ -40,7 +38,7 @@ import android.widget.Button;
 import android.widget.EditText;
 import android.widget.ImageView;
 import android.widget.Toast;
-
+import androidx.annotation.RequiresApi;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.lifecycle.ViewModelProvider;
 
@@ -97,8 +95,6 @@ import com.zero.rtplibrary.view.OpenGlView;
 import com.zero.rtpstreamer.R;
 import com.zero.rtpstreamer.utils.PathUtils;
 
-import java.io.ByteArrayOutputStream;
-
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
@@ -108,14 +104,10 @@ import java.util.Date;
 import java.util.Locale;
 
 import dagger.hilt.android.AndroidEntryPoint;
-import okhttp3.Call;
-import okhttp3.Callback;
 import okhttp3.MediaType;
 import okhttp3.MultipartBody;
-import okhttp3.OkHttpClient;
-import okhttp3.Request;
 import okhttp3.RequestBody;
-import okhttp3.Response;
+
 /**
  * More documentation see:
  * {@link com.zero.rtplibrary.base.Camera1Base}
@@ -140,13 +132,7 @@ public class OpenGlRtmpActivity extends AppCompatActivity
   private SpriteGestureController spriteGestureController = new SpriteGestureController();
 
   private OpenGlViewModel viewModel;
-  private static final SparseIntArray ORIENTATIONS = new SparseIntArray(4);
-  static {
-    ORIENTATIONS.append(Surface.ROTATION_0, 90);
-    ORIENTATIONS.append(Surface.ROTATION_90, 0);
-    ORIENTATIONS.append(Surface.ROTATION_180, 270);
-    ORIENTATIONS.append(Surface.ROTATION_270, 180);
-  }
+
   @Override
   protected void onCreate(Bundle savedInstanceState) {
     super.onCreate(savedInstanceState);
@@ -498,7 +484,7 @@ public class OpenGlRtmpActivity extends AppCompatActivity
               if (rtmpCamera2.prepareAudio() && rtmpCamera2.prepareVideo()) {
                 rtmpCamera2.startRecord(
                     folder.getAbsolutePath() + "/" + currentDateAndTime + ".mp4");
-                rtmpCamera2.addImageListener(30, this);
+                rtmpCamera2.addImageListener(10, this);
                 bRecord.setText(R.string.stop_record);
                 Toast.makeText(this, "Recording... ", Toast.LENGTH_SHORT).show();
               } else {
@@ -571,89 +557,45 @@ public class OpenGlRtmpActivity extends AppCompatActivity
   }
 
   @Override
-  public void onImageAvailable(Image image, int orientation) {
-    saveImageToFile(image, orientation);
+  public void onImageAvailable(Image image) {
+    saveImageToFile(image);
     image.close();
   }
 
-  private void saveImageToFile(Image image, int sensorOrientation) {
+  private void saveImageToFile(Image image) {
     ByteBuffer buffer = image.getPlanes()[0].getBuffer();
     byte[] bytes = new byte[buffer.remaining()];
     buffer.get(bytes);
 
-    int rotation = getWindowManager().getDefaultDisplay().getRotation();
-//    int sensorOrientation = cameraManager.getCameraCharacteristics("0").get(CameraCharacteristics.SENSOR_ORIENTATION);
-    int jpegOrientation = getJpegOrientation(sensorOrientation, rotation);
-
-    Bitmap bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.length);
-    int orientation = getResources().getConfiguration().orientation;
-    if (orientation == Configuration.ORIENTATION_PORTRAIT) {
-      Log.d("TAG", "saveImageToFile: " + jpegOrientation);
-    Matrix matrix = new Matrix();
-      matrix.postRotate(jpegOrientation);
-      bitmap = Bitmap.createBitmap(bitmap, 0, 0, bitmap.getWidth(), bitmap.getHeight(), matrix, true);
-    }
-    else if (rotation == 3) {
-      Matrix matrix = new Matrix();
-      matrix.postRotate(180);
-    bitmap = Bitmap.createBitmap(bitmap, 0, 0, bitmap.getWidth(), bitmap.getHeight(), matrix, true);
-    }
-    ByteArrayOutputStream baos = new ByteArrayOutputStream();
-    bitmap.compress(Bitmap.CompressFormat.JPEG, 100 , baos);
-    byte[] orientedbytes = baos.toByteArray();
     File imageFile = createImageFile();
     try (FileOutputStream output = new FileOutputStream(imageFile)) {
-      bitmap.compress(Bitmap.CompressFormat.JPEG, 100, output);
+      output.write(bytes);
+      ExifInterface exifInterface = new ExifInterface(imageFile.getAbsolutePath());
+      exifInterface.setAttribute(ExifInterface.TAG_ORIENTATION, Integer.toString(0));
+      exifInterface.saveAttributes();
       Log.d("TAG", "Image saved: " + imageFile.getAbsolutePath());
-      if (etUrl.getText().toString().trim().startsWith("http")) {
-        uploadImage(orientedbytes);
-      }
+      uploadImage(imageFile);
     } catch (IOException e) {
       Log.d("TAG", "saveImageToFile: " + e.getMessage());
       e.printStackTrace();
     }
   }
 
-  void uploadImage(byte[] bytes) throws IOException {
-    OkHttpClient client = new OkHttpClient();
-    MediaType requestFile =  MediaType.parse("text/x-markdown; charset=utf-8");
-    RequestBody body = RequestBody.create(requestFile, bytes);
-    Request request = new Request.Builder()
-            .url(etUrl.getText().toString().trim())
-            .post(body)
-            .build();
-    client.newCall(request).enqueue(new Callback() {
-      @Override
-      public void onFailure(Call call, IOException e) {
-        call.cancel();
-      }
+  private void uploadImage(File file) {
+    RequestBody requestFile =
+            RequestBody.create(file, MediaType.parse("multipart/form-data"));
 
-      @Override
-      public void onResponse(Call call, Response response) throws IOException {
-        this.runOnUiThread(new Runnable() {
-          @Override
-          public void run() {
-    }
-        });
-      }
-      private void runOnUiThread(Runnable runnable) {
-      }
-    });
+    // MultipartBody.Part is used to send also the actual file name
+    MultipartBody.Part body =
+            MultipartBody.Part.createFormData("image", file.getName(), requestFile);
+
+    viewModel.uploadFrame(body);
   }
 
- private File createImageFile() {
+  private File createImageFile() {
     File folder = PathUtils.getImagesPath();
     String timestamp = new SimpleDateFormat("yyyyMMdd_HHmmss", Locale.getDefault()).format(new Date());
     String imageFileName = "IMG_" + timestamp + ".jpg";
     return new File(folder, imageFileName);
   }
-
-  private int getJpegOrientation(int sensorOrientation, int rotation) {
-    int deviceOrientation = ORIENTATIONS.get(rotation);
-    int surfaceRotation = ORIENTATIONS.get(Surface.ROTATION_0);
-    int jpegOrientation = (sensorOrientation - deviceOrientation + 360) % 360;
-    return (jpegOrientation + surfaceRotation) % 360;
-  }
-
-
 }

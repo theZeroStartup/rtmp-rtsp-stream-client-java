@@ -12,6 +12,7 @@ class NetworkCallImpl(private val api: Api) {
         val result = safeApiCall(Dispatchers.IO){
             api.uploadFrame(image)
         }
+
         return when(result){
             is ApiResult.Success -> {
                 result.body

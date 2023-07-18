@@ -16,4 +16,5 @@ class NetworkCallDelegateImpl (
     override fun uploadFrame(image: MultipartBody.Part): Flow<ResponseBody?> = flow {
         emit(networkCallImpl.uploadFrame(image))
     }
+
 }
