@@ -1030,11 +1030,7 @@ public abstract class Camera2Base implements GetAacData, GetVideoData, GetMicrop
   }
 
   public void addImageListener(int maxImages, Camera2ApiManager.ImageCallback listener) {
-    if (videoEncoder.getRotation() == 90 || videoEncoder.getRotation() == 270) {
-      addImageListener(videoEncoder.getHeight(), videoEncoder.getWidth(), maxImages, listener);
-    } else {
-      addImageListener(videoEncoder.getWidth(), videoEncoder.getHeight(), maxImages, listener);
-    }
+    addImageListener(videoEncoder.getWidth(), videoEncoder.getHeight(), maxImages, listener);
   }
 
   public void removeImageListener() {
