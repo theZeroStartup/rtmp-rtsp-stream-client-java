@@ -16,17 +16,17 @@
 
 package com.zero.rtpstreamer.openglexample;
 
+import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.Color;
+import android.graphics.Matrix;
 import android.graphics.SurfaceTexture;
-import android.hardware.camera2.CameraCharacteristics;
 import android.media.ExifInterface;
 import android.media.Image;
 import android.media.MediaPlayer;
-import android.os.Build;
 import android.os.Bundle;
-import android.os.Environment;
 import android.util.Log;
+import android.util.SparseIntArray;
 import android.view.Menu;
 import android.view.MenuItem;
 import android.view.MotionEvent;
@@ -38,7 +38,7 @@ import android.widget.Button;
 import android.widget.EditText;
 import android.widget.ImageView;
 import android.widget.Toast;
-import androidx.annotation.RequiresApi;
+
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.lifecycle.ViewModelProvider;
 
@@ -132,6 +132,16 @@ public class OpenGlRtmpActivity extends AppCompatActivity
   private SpriteGestureController spriteGestureController = new SpriteGestureController();
 
   private OpenGlViewModel viewModel;
+
+
+  private static final SparseIntArray ORIENTATIONS = new SparseIntArray(4);
+
+  static {
+    ORIENTATIONS.append(Surface.ROTATION_0, 90);
+    ORIENTATIONS.append(Surface.ROTATION_90, 0);
+    ORIENTATIONS.append(Surface.ROTATION_180, 270);
+    ORIENTATIONS.append(Surface.ROTATION_270, 180);
+  }
 
   @Override
   protected void onCreate(Bundle savedInstanceState) {
@@ -557,22 +567,29 @@ public class OpenGlRtmpActivity extends AppCompatActivity
   }
 
   @Override
-  public void onImageAvailable(Image image) {
-    saveImageToFile(image);
+  public void onImageAvailable(Image image, int orientation) {
+    saveImageToFile(image, orientation);
     image.close();
   }
 
-  private void saveImageToFile(Image image) {
+  private void saveImageToFile(Image image, int sensorOrientation) {
     ByteBuffer buffer = image.getPlanes()[0].getBuffer();
     byte[] bytes = new byte[buffer.remaining()];
     buffer.get(bytes);
 
+    int rotation = getWindowManager().getDefaultDisplay().getRotation();
+    int jpegOrientation = getJpegOrientation(sensorOrientation, rotation);
+
+    Bitmap bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.length);
+
+    // Rotate the bitmap to the desired orientation
+    Matrix matrix = new Matrix();
+    matrix.postRotate(jpegOrientation);
+    bitmap = Bitmap.createBitmap(bitmap, 0, 0, bitmap.getWidth(), bitmap.getHeight(), matrix, true);
+
     File imageFile = createImageFile();
     try (FileOutputStream output = new FileOutputStream(imageFile)) {
-      output.write(bytes);
-      ExifInterface exifInterface = new ExifInterface(imageFile.getAbsolutePath());
-      exifInterface.setAttribute(ExifInterface.TAG_ORIENTATION, Integer.toString(0));
-      exifInterface.saveAttributes();
+      bitmap.compress(Bitmap.CompressFormat.JPEG, 100, output);
       Log.d("TAG", "Image saved: " + imageFile.getAbsolutePath());
       uploadImage(imageFile);
     } catch (IOException e) {
@@ -597,5 +614,12 @@ public class OpenGlRtmpActivity extends AppCompatActivity
     String timestamp = new SimpleDateFormat("yyyyMMdd_HHmmss", Locale.getDefault()).format(new Date());
     String imageFileName = "IMG_" + timestamp + ".jpg";
     return new File(folder, imageFileName);
+  }
+
+  private int getJpegOrientation(int sensorOrientation, int rotation) {
+    int deviceOrientation = ORIENTATIONS.get(rotation);
+    int surfaceRotation = ORIENTATIONS.get(Surface.ROTATION_0);
+    int jpegOrientation = (sensorOrientation - deviceOrientation + 360) % 360;
+    return (jpegOrientation + surfaceRotation) % 360;
   }
 }
