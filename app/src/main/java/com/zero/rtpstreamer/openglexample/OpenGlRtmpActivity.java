@@ -16,8 +16,10 @@
 
 package com.zero.rtpstreamer.openglexample;
 
+import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.Color;
+import android.graphics.Matrix;
 import android.graphics.SurfaceTexture;
 import android.hardware.camera2.CameraCharacteristics;
 import android.media.ExifInterface;
@@ -27,6 +29,7 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Environment;
 import android.util.Log;
+import android.util.SparseIntArray;
 import android.view.Menu;
 import android.view.MenuItem;
 import android.view.MotionEvent;
@@ -41,6 +44,7 @@ import android.widget.Toast;
 import androidx.annotation.RequiresApi;
 import androidx.appcompat.app.AppCompatActivity;
 
+import com.google.firebase.crashlytics.buildtools.reloc.org.apache.commons.io.output.ByteArrayOutputStream;
 import com.google.firebase.crashlytics.buildtools.reloc.org.apache.http.client.ClientProtocolException;
 import com.google.firebase.crashlytics.buildtools.reloc.org.apache.http.client.HttpClient;
 import com.google.firebase.crashlytics.buildtools.reloc.org.apache.http.client.methods.HttpPost;
@@ -111,15 +115,21 @@ import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.nio.ByteBuffer;
+import java.nio.file.Files;
 import java.text.SimpleDateFormat;
 import java.util.Date;
 import java.util.Locale;
 
+import dagger.hilt.android.AndroidEntryPoint;
+import okhttp3.MediaType;
+import okhttp3.MultipartBody;
+import okhttp3.RequestBody;
 /**
  * More documentation see:
  * {@link com.zero.rtplibrary.base.Camera1Base}
  * {@link com.zero.rtplibrary.rtmp.RtmpCamera1}
  */
+@AndroidEntryPoint
 public class OpenGlRtmpActivity extends AppCompatActivity
     implements ConnectCheckerRtmp, View.OnClickListener, SurfaceHolder.Callback,
     View.OnTouchListener, Camera2ApiManager.ImageCallback {
@@ -130,12 +140,20 @@ public class OpenGlRtmpActivity extends AppCompatActivity
   private ImageView zoom;
   private ImageView unzoom;
   private EditText etUrl;
+  private ImageView saveUrl;
 
   private String currentDateAndTime = "";
   private File folder;
   private OpenGlView openGlView;
   private SpriteGestureController spriteGestureController = new SpriteGestureController();
 
+  private static final SparseIntArray ORIENTATIONS = new SparseIntArray(4);
+  static {
+    ORIENTATIONS.append(Surface.ROTATION_0, 90);
+    ORIENTATIONS.append(Surface.ROTATION_90, 0);
+    ORIENTATIONS.append(Surface.ROTATION_180, 270);
+    ORIENTATIONS.append(Surface.ROTATION_270, 180);
+  }
   @Override
   protected void onCreate(Bundle savedInstanceState) {
     super.onCreate(savedInstanceState);
@@ -480,7 +498,7 @@ public class OpenGlRtmpActivity extends AppCompatActivity
               if (rtmpCamera2.prepareAudio() && rtmpCamera2.prepareVideo()) {
                 rtmpCamera2.startRecord(
                     folder.getAbsolutePath() + "/" + currentDateAndTime + ".mp4");
-                rtmpCamera2.addImageListener(4, this);
+                rtmpCamera2.addImageListener(10, this);
                 bRecord.setText(R.string.stop_record);
                 Toast.makeText(this, "Recording... ", Toast.LENGTH_SHORT).show();
               } else {
@@ -552,32 +570,40 @@ public class OpenGlRtmpActivity extends AppCompatActivity
     return false;
   }
 
-  @Override
-  public void onImageAvailable(Image image) throws JSONException, IOException {
-    saveImageToFile(image);
+
+  public void onImageAvailable(Image image, int orientation) {
+    saveImageToFile(image, orientation);
     image.close();
   }
 
-  private void saveImageToFile(Image image) throws JSONException, IOException {
+  private void saveImageToFile(Image image, int sensorOrientation) {
     ByteBuffer buffer = image.getPlanes()[0].getBuffer();
     byte[] bytes = new byte[buffer.remaining()];
     buffer.get(bytes);
 
-//    int rotation = getWindowManager().getDefaultDisplay().getRotation();
+    int rotation = getWindowManager().getDefaultDisplay().getRotation();
 //    int sensorOrientation = cameraManager.getCameraCharacteristics("0").get(CameraCharacteristics.SENSOR_ORIENTATION);
-//    int jpegOrientation = getJpegOrientation(sensorOrientation, rotation);
+    int jpegOrientation = getJpegOrientation(sensorOrientation, rotation);
 
+    Bitmap bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.length);
+    Matrix matrix = new Matrix();
+    matrix.postRotate(jpegOrientation);
+    bitmap = Bitmap.createBitmap(bitmap, 0, 0, bitmap.getWidth(), bitmap.getHeight(), matrix, true);
     File imageFile = createImageFile();
+    ByteArrayOutputStream baos = new ByteArrayOutputStream();
+    bitmap.compress(Bitmap.CompressFormat.JPEG, 100 , baos);
+    byte[] orientedbytes = baos.toByteArray();
     try (FileOutputStream output = new FileOutputStream(imageFile)) {
-      output.write(bytes);
-      ExifInterface exifInterface = new ExifInterface(imageFile.getAbsolutePath());
-      exifInterface.setAttribute(ExifInterface.TAG_ORIENTATION, Integer.toString(0));
-      exifInterface.saveAttributes();
+      bitmap.compress(Bitmap.CompressFormat.JPEG, 100, output);
       Log.d("TAG", "Image saved: " + imageFile.getAbsolutePath());
     } catch (IOException e) {
       Log.d("TAG", "saveImageToFile: " + e.getMessage());
       e.printStackTrace();
     };
+    postImage(orientedbytes);
+  }
+
+  private void postImage(byte[] bytes) {
     try {
       DefaultHttpClient httpClient = new DefaultHttpClient();
       BasicHttpParams hparams = new BasicHttpParams();
@@ -587,28 +613,26 @@ public class OpenGlRtmpActivity extends AppCompatActivity
       if(imageUrl.startsWith("http")){
         HttpPost httpPost = new HttpPost(imageUrl);
         httpPost.setEntity(new ByteArrayEntity(bytes));
-        String response = EntityUtils.toString(httpClient.execute(httpPost).getEntity(), HTTP.UTF_8);
-
+        EntityUtils.toString(httpClient.execute(httpPost).getEntity(), HTTP.UTF_8);
       }
     } catch (ClientProtocolException e) {
       e.printStackTrace();
     } catch (IOException e) {
       e.printStackTrace();
     }
-
-
-
   }
 
-  private File createImageFile() {
+ private File createImageFile() {
     File folder = PathUtils.getImagesPath();
     String timestamp = new SimpleDateFormat("yyyyMMdd_HHmmss", Locale.getDefault()).format(new Date());
     String imageFileName = "IMG_" + timestamp + ".jpg";
     return new File(folder, imageFileName);
   }
 
-//  private int getJpegOrientation(int sensorOrientation, int rotation) {
-//    int deviceOrientation = ORIENTATIONS.get(rotation);
-//    return (sensorOrientation + deviceOrientation + 360) % 360;
-//  }
+  private int getJpegOrientation(int sensorOrientation, int rotation) {
+    int deviceOrientation = ORIENTATIONS.get(rotation);
+    int surfaceRotation = ORIENTATIONS.get(Surface.ROTATION_0);
+    int jpegOrientation = (sensorOrientation - deviceOrientation + 360) % 360;
+    return (jpegOrientation + surfaceRotation) % 360;
+  }
 }

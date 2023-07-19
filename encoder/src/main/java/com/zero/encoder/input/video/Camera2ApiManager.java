@@ -60,8 +60,11 @@ import java.util.concurrent.Semaphore;
 import static android.hardware.camera2.CameraMetadata.LENS_FACING_FRONT;
 import static com.zero.encoder.input.video.CameraHelper.*;
 
+import static java.net.Proxy.Type.HTTP;
+
 import com.zero.encoder.utils.CompareSizesByArea;
 
+import org.apache.http.params.HttpConnectionParams;
 import org.json.JSONException;
 
 /**
@@ -110,7 +113,7 @@ public class Camera2ApiManager extends CameraDevice.StateCallback {
   }
 
   public interface ImageCallback {
-    void onImageAvailable(Image image) throws JSONException, IOException;
+    void onImageAvailable(Image image, int orientation);
   }
 
   private int sensorOrientation = 0;
@@ -230,7 +233,7 @@ public class Camera2ApiManager extends CameraDevice.StateCallback {
   }
 
   int REQUESTED_CAPTURE_FPS = 60; // Set desired capture fps
-  long REQUESTED_SENSOR_EXPOSURE_TIME = 400000;
+  long REQUESTED_SENSOR_EXPOSURE_TIME = 500000;
   int REQUESTED_SENSOR_SENSITIVITY = 3200;
   int REQUESTED_CONTROL_AE_MODE = CameraMetadata.CONTROL_AE_MODE_OFF;
   private CaptureRequest drawSurface(List<Surface> surfaces) {
@@ -1053,16 +1056,15 @@ public class Camera2ApiManager extends CameraDevice.StateCallback {
     imageReader.setOnImageAvailableListener(reader -> {
       Image image = reader.acquireLatestImage();
       if (image != null) {
+        int orientation = 0;
         try {
-          try {
-            listener.onImageAvailable(image);
-          } catch (JSONException e) {
-            throw new RuntimeException(e);
-          }
-        } catch (IOException e) {
-          throw new RuntimeException(e);
+          orientation = cameraManager.getCameraCharacteristics("0").get(CameraCharacteristics.SENSOR_ORIENTATION);
+        } catch (CameraAccessException e) {
+          Log.d("TAG", "addImageListener: " + e.getLocalizedMessage());
+        } finally {
+          listener.onImageAvailable(image, orientation);
+          image.close();
         }
-        image.close();
       }
     }, new Handler(imageThread.getLooper()));
     if (wasRunning) {
@@ -1170,4 +1172,6 @@ public class Camera2ApiManager extends CameraDevice.StateCallback {
     return facing == CameraHelper.Facing.BACK ? CameraMetadata.LENS_FACING_BACK
         : CameraMetadata.LENS_FACING_FRONT;
   }
+
+
 }
