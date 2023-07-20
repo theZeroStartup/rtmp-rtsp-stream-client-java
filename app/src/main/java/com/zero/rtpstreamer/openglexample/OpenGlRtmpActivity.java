@@ -587,7 +587,7 @@ public class OpenGlRtmpActivity extends AppCompatActivity
 
     Bitmap bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.length);
     Matrix matrix = new Matrix();
-    matrix.postRotate(jpegOrientation);
+    matrix.postRotate(0);
     bitmap = Bitmap.createBitmap(bitmap, 0, 0, bitmap.getWidth(), bitmap.getHeight(), matrix, true);
     File imageFile = createImageFile();
     ByteArrayOutputStream baos = new ByteArrayOutputStream();
@@ -635,4 +635,6 @@ public class OpenGlRtmpActivity extends AppCompatActivity
     int jpegOrientation = (sensorOrientation - deviceOrientation + 360) % 360;
     return (jpegOrientation + surfaceRotation) % 360;
   }
+
+
 }
