@@ -16,6 +16,8 @@
 
 package com.zero.rtpstreamer.openglexample;
 
+import android.content.pm.ActivityInfo;
+import android.content.res.Configuration;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.Color;
@@ -494,7 +496,7 @@ public class OpenGlRtmpActivity extends AppCompatActivity
               if (rtmpCamera2.prepareAudio() && rtmpCamera2.prepareVideo()) {
                 rtmpCamera2.startRecord(
                     folder.getAbsolutePath() + "/" + currentDateAndTime + ".mp4");
-                rtmpCamera2.addImageListener(10, this);
+                rtmpCamera2.addImageListener(30, this);
                 bRecord.setText(R.string.stop_record);
                 Toast.makeText(this, "Recording... ", Toast.LENGTH_SHORT).show();
               } else {
@@ -582,10 +584,20 @@ public class OpenGlRtmpActivity extends AppCompatActivity
 
     Bitmap bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.length);
 
-    // Rotate the bitmap to the desired orientation
-    Matrix matrix = new Matrix();
-    matrix.postRotate(jpegOrientation);
-    bitmap = Bitmap.createBitmap(bitmap, 0, 0, bitmap.getWidth(), bitmap.getHeight(), matrix, true);
+    int orientation = getResources().getConfiguration().orientation;
+    if (orientation == Configuration.ORIENTATION_PORTRAIT) {
+      // Rotate the bitmap to the desired orientation
+      Log.d("TAG", "saveImageToFile: " + jpegOrientation);
+      Matrix matrix = new Matrix();
+      matrix.postRotate(jpegOrientation);
+      bitmap = Bitmap.createBitmap(bitmap, 0, 0, bitmap.getWidth(), bitmap.getHeight(), matrix, true);
+    }
+    else if (rotation == 3) {
+      // Rotate the bitmap to the desired orientation
+      Matrix matrix = new Matrix();
+      matrix.postRotate(180);
+      bitmap = Bitmap.createBitmap(bitmap, 0, 0, bitmap.getWidth(), bitmap.getHeight(), matrix, true);
+    }
 
     File imageFile = createImageFile();
     try (FileOutputStream output = new FileOutputStream(imageFile)) {
