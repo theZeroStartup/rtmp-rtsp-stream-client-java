@@ -16,18 +16,17 @@
 
 package com.zero.rtpstreamer.openglexample;
 
+import android.content.pm.ActivityInfo;
+import android.content.res.Configuration;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.Color;
 import android.graphics.Matrix;
 import android.graphics.SurfaceTexture;
-import android.hardware.camera2.CameraCharacteristics;
 import android.media.ExifInterface;
 import android.media.Image;
 import android.media.MediaPlayer;
-import android.os.Build;
 import android.os.Bundle;
-import android.os.Environment;
 import android.util.Log;
 import android.util.SparseIntArray;
 import android.view.Menu;
@@ -41,20 +40,10 @@ import android.widget.Button;
 import android.widget.EditText;
 import android.widget.ImageView;
 import android.widget.Toast;
-import androidx.annotation.RequiresApi;
-import androidx.appcompat.app.AppCompatActivity;
 
-import com.google.firebase.crashlytics.buildtools.reloc.org.apache.commons.io.output.ByteArrayOutputStream;
-import com.google.firebase.crashlytics.buildtools.reloc.org.apache.http.client.ClientProtocolException;
-import com.google.firebase.crashlytics.buildtools.reloc.org.apache.http.client.HttpClient;
-import com.google.firebase.crashlytics.buildtools.reloc.org.apache.http.client.methods.HttpPost;
-import com.google.firebase.crashlytics.buildtools.reloc.org.apache.http.entity.ByteArrayEntity;
-import com.google.firebase.crashlytics.buildtools.reloc.org.apache.http.entity.StringEntity;
-import com.google.firebase.crashlytics.buildtools.reloc.org.apache.http.impl.client.DefaultHttpClient;
-import com.google.firebase.crashlytics.buildtools.reloc.org.apache.http.params.BasicHttpParams;
-import com.google.firebase.crashlytics.buildtools.reloc.org.apache.http.params.HttpConnectionParams;
-import com.google.firebase.crashlytics.buildtools.reloc.org.apache.http.protocol.HTTP;
-import com.google.firebase.crashlytics.buildtools.reloc.org.apache.http.util.EntityUtils;
+import androidx.appcompat.app.AppCompatActivity;
+import androidx.lifecycle.ViewModelProvider;
+
 import com.zero.encoder.input.gl.SpriteGestureController;
 import com.zero.encoder.input.gl.render.filters.AnalogTVFilterRender;
 import com.zero.encoder.input.gl.render.filters.AndroidViewFilterRender;
@@ -108,22 +97,25 @@ import com.zero.rtplibrary.view.OpenGlView;
 import com.zero.rtpstreamer.R;
 import com.zero.rtpstreamer.utils.PathUtils;
 
-import org.json.JSONException;
-import org.json.JSONObject;
+import java.io.ByteArrayOutputStream;
 
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.nio.ByteBuffer;
-import java.nio.file.Files;
 import java.text.SimpleDateFormat;
 import java.util.Date;
 import java.util.Locale;
 
 import dagger.hilt.android.AndroidEntryPoint;
+import okhttp3.Call;
+import okhttp3.Callback;
 import okhttp3.MediaType;
 import okhttp3.MultipartBody;
+import okhttp3.OkHttpClient;
+import okhttp3.Request;
 import okhttp3.RequestBody;
+import okhttp3.Response;
 /**
  * More documentation see:
  * {@link com.zero.rtplibrary.base.Camera1Base}
@@ -147,6 +139,7 @@ public class OpenGlRtmpActivity extends AppCompatActivity
   private OpenGlView openGlView;
   private SpriteGestureController spriteGestureController = new SpriteGestureController();
 
+  private OpenGlViewModel viewModel;
   private static final SparseIntArray ORIENTATIONS = new SparseIntArray(4);
   static {
     ORIENTATIONS.append(Surface.ROTATION_0, 90);
@@ -159,10 +152,13 @@ public class OpenGlRtmpActivity extends AppCompatActivity
     super.onCreate(savedInstanceState);
     getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
     setContentView(R.layout.activity_open_gl);
+    viewModel = new ViewModelProvider(this).get(OpenGlViewModel.class);
     folder = PathUtils.getRecordPath();
     openGlView = findViewById(R.id.surfaceView);
     button = findViewById(R.id.b_start_stop);
     button.setOnClickListener(this);
+    saveUrl = findViewById(R.id.btnSaveUrl);
+    saveUrl.setOnClickListener(this);
     bRecord = findViewById(R.id.b_record);
     bRecord.setOnClickListener(this);
     zoom = findViewById(R.id.addZoomBtn);
@@ -173,6 +169,7 @@ public class OpenGlRtmpActivity extends AppCompatActivity
     switchCamera.setOnClickListener(this);
     etUrl = findViewById(R.id.et_rtp_url);
     etUrl.setHint(R.string.hint_rtmp);
+    etUrl.setText(viewModel.getUrl());
     rtmpCamera2 = new RtmpCamera2(openGlView, this);
     openGlView.getHolder().addCallback(this);
     openGlView.setOnTouchListener(this);
@@ -458,6 +455,9 @@ public class OpenGlRtmpActivity extends AppCompatActivity
   @Override
   public void onClick(View view) {
     switch (view.getId()) {
+      case R.id.btnSaveUrl:
+        viewModel.saveUrl(etUrl.getText().toString().trim());
+        break;
       case R.id.addZoomBtn:
         rtmpCamera2.setZoom(rtmpCamera2.getZoom() + 1);
         break;
@@ -498,7 +498,7 @@ public class OpenGlRtmpActivity extends AppCompatActivity
               if (rtmpCamera2.prepareAudio() && rtmpCamera2.prepareVideo()) {
                 rtmpCamera2.startRecord(
                     folder.getAbsolutePath() + "/" + currentDateAndTime + ".mp4");
-                rtmpCamera2.addImageListener(10, this);
+                rtmpCamera2.addImageListener(30, this);
                 bRecord.setText(R.string.stop_record);
                 Toast.makeText(this, "Recording... ", Toast.LENGTH_SHORT).show();
               } else {
@@ -570,7 +570,7 @@ public class OpenGlRtmpActivity extends AppCompatActivity
     return false;
   }
 
-
+  @Override
   public void onImageAvailable(Image image, int orientation) {
     saveImageToFile(image, orientation);
     image.close();
@@ -586,40 +586,59 @@ public class OpenGlRtmpActivity extends AppCompatActivity
     int jpegOrientation = getJpegOrientation(sensorOrientation, rotation);
 
     Bitmap bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.length);
+    int orientation = getResources().getConfiguration().orientation;
+    if (orientation == Configuration.ORIENTATION_PORTRAIT) {
+      Log.d("TAG", "saveImageToFile: " + jpegOrientation);
     Matrix matrix = new Matrix();
-    matrix.postRotate(0);
+      matrix.postRotate(jpegOrientation);
+      bitmap = Bitmap.createBitmap(bitmap, 0, 0, bitmap.getWidth(), bitmap.getHeight(), matrix, true);
+    }
+    else if (rotation == 3) {
+      Matrix matrix = new Matrix();
+      matrix.postRotate(180);
     bitmap = Bitmap.createBitmap(bitmap, 0, 0, bitmap.getWidth(), bitmap.getHeight(), matrix, true);
-    File imageFile = createImageFile();
+    }
     ByteArrayOutputStream baos = new ByteArrayOutputStream();
     bitmap.compress(Bitmap.CompressFormat.JPEG, 100 , baos);
     byte[] orientedbytes = baos.toByteArray();
+    File imageFile = createImageFile();
     try (FileOutputStream output = new FileOutputStream(imageFile)) {
       bitmap.compress(Bitmap.CompressFormat.JPEG, 100, output);
       Log.d("TAG", "Image saved: " + imageFile.getAbsolutePath());
+      if (etUrl.getText().toString().trim().startsWith("http")) {
+        uploadImage(orientedbytes);
+      }
     } catch (IOException e) {
       Log.d("TAG", "saveImageToFile: " + e.getMessage());
       e.printStackTrace();
-    };
-    postImage(orientedbytes);
+    }
   }
 
-  private void postImage(byte[] bytes) {
-    try {
-      DefaultHttpClient httpClient = new DefaultHttpClient();
-      BasicHttpParams hparams = new BasicHttpParams();
-      HttpConnectionParams.setConnectionTimeout(hparams,10*1000);
-      httpClient.setParams(hparams);
-      String imageUrl=etUrl.getText().toString();
-      if(imageUrl.startsWith("http")){
-        HttpPost httpPost = new HttpPost(imageUrl);
-        httpPost.setEntity(new ByteArrayEntity(bytes));
-        EntityUtils.toString(httpClient.execute(httpPost).getEntity(), HTTP.UTF_8);
+  void uploadImage(byte[] bytes) throws IOException {
+    OkHttpClient client = new OkHttpClient();
+    MediaType requestFile =  MediaType.parse("text/x-markdown; charset=utf-8");
+    RequestBody body = RequestBody.create(requestFile, bytes);
+    Request request = new Request.Builder()
+            .url(etUrl.getText().toString().trim())
+            .post(body)
+            .build();
+    client.newCall(request).enqueue(new Callback() {
+      @Override
+      public void onFailure(Call call, IOException e) {
+        call.cancel();
       }
-    } catch (ClientProtocolException e) {
-      e.printStackTrace();
-    } catch (IOException e) {
-      e.printStackTrace();
+
+      @Override
+      public void onResponse(Call call, Response response) throws IOException {
+        this.runOnUiThread(new Runnable() {
+          @Override
+          public void run() {
     }
+        });
+      }
+      private void runOnUiThread(Runnable runnable) {
+      }
+    });
   }
 
  private File createImageFile() {

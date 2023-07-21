@@ -28,7 +28,7 @@ class RetrofitModule {
             sharedPrefDelegate
         )
         return Retrofit.Builder()
-            .baseUrl("BASE_URL") //Todo
+            .baseUrl("https://BASE_URL/")
             .addConverterFactory(GsonConverterFactory.create())
             .client(networkClient.getOkHttpClient())
             .addCallAdapterFactory(CoroutineCallAdapterFactory())
@@ -37,7 +37,7 @@ class RetrofitModule {
 
     @Singleton
     @Provides
-    fun provideApiService(@Named("Home") retrofit: Retrofit) : Api {
+    fun provideApiService(retrofit: Retrofit) : Api {
         return retrofit.create(Api::class.java)
     }
 }

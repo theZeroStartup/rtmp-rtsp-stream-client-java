@@ -24,7 +24,7 @@ class NetworkModule {
 
     @Provides
     @Singleton
-    fun provideNetworkCallDelegate(sharedPreference: SharedPreferences, networkCallImpl: NetworkCallImpl): NetworkCallDelegateImpl {
+    fun provideNetworkCallDelegate(sharedPreference: SharedPreferences, networkCallImpl: NetworkCallImpl): NetworkCallDelegate {
         return NetworkCallDelegateImpl(sharedPreference, networkCallImpl)
     }
 

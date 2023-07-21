@@ -101,7 +101,7 @@ public class Camera2ApiManager extends CameraDevice.StateCallback {
   private boolean lanternEnable = false;
   private boolean videoStabilizationEnable = false;
   private boolean opticalVideoStabilizationEnable = false;
-  private boolean autoFocusEnabled = true;
+  private boolean autoFocusEnabled = false;
   private boolean running = false;
   private int fps = 60;
   private final Semaphore semaphore = new Semaphore(0);
@@ -704,13 +704,13 @@ public class Camera2ApiManager extends CameraDevice.StateCallback {
                       CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_PICTURE);
               cameraCaptureSession.setRepeatingRequest(builderInputSurface.build(),
                       faceDetectionEnabled ? cb : null, null);
-              autoFocusEnabled = true;
+              autoFocusEnabled = false;
             } else if (focusModesList.contains(CaptureRequest.CONTROL_AF_MODE_AUTO)) {
               builderInputSurface.set(CaptureRequest.CONTROL_AF_MODE,
                       CaptureRequest.CONTROL_AF_MODE_AUTO);
               cameraCaptureSession.setRepeatingRequest(builderInputSurface.build(),
                       faceDetectionEnabled ? cb : null, null);
-              autoFocusEnabled = true;
+              autoFocusEnabled = false;
             } else {
               builderInputSurface.set(CaptureRequest.CONTROL_AF_MODE, focusModesList.get(0));
               cameraCaptureSession.setRepeatingRequest(builderInputSurface.build(),

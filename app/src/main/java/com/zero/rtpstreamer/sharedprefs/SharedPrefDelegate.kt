@@ -1,7 +1,8 @@
 package com.zero.rtpstreamer.sharedprefs
 
-import android.net.Uri
 
 interface SharedPrefDelegate {
 
+    fun saveBaseUrl(url: String)
+    fun getBaseUrl(): String
 }

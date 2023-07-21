@@ -20,9 +20,8 @@ sealed class NetworkClient (
         sharedPrefDelegate: SharedPrefDelegate
         ) : NetworkClient(connectionTimeoutSeconds, readTimeoutSeconds, sharedPrefDelegate)
 
-    private val sessionManager: String = "sharedPrefDelegate.token"
 
-    protected val httpClientBuilder: OkHttpClient.Builder by lazy {
+    private val httpClientBuilder: OkHttpClient.Builder by lazy {
         OkHttpClient.Builder().apply {
             connectTimeout(connectionTimeoutSeconds, TimeUnit.SECONDS)
             readTimeout(readTimeoutSeconds, TimeUnit.SECONDS)
@@ -40,11 +39,9 @@ sealed class NetworkClient (
 
     private val networkInterceptor: Interceptor = Interceptor { chain ->
         val requestBuilder: Request.Builder = chain.request().newBuilder()
+        requestBuilder.url(sharedPrefDelegate.getBaseUrl())
         requestBuilder.header("Content-Type", "application/json; charset=UTF-8")
         requestBuilder.addHeader("Connection","close")
-        requestBuilder.addHeader("x-api-key", "Api key") //Todo
-        requestBuilder.addHeader("authorizationToken", "token")
-        Log.d("TAGData", "intercept: $sessionManager")
         chain.proceed(requestBuilder.build())
     }
 
