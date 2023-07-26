@@ -55,7 +55,7 @@ abstract class CommandsManager {
 
   protected var width = 3840
   protected var height = 2160
-  var fps = 30
+  var fps = 60
   protected var sampleRate = 44100
   protected var isStereo = true
   //Avoid write a packet in middle of other.

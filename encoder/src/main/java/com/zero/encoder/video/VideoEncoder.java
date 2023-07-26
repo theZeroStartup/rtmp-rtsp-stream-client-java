@@ -58,13 +58,13 @@ public class VideoEncoder extends BaseEncoder implements GetCameraData {
 
   private int width = 3840;
   private int height = 2160;
-  private int fps = 30;
-  private int bitRate = 1200 * 1024; //in kbps
+  private int fps = 60;
+  private int bitRate = 16000000; //in kbps
   private int rotation = 0;
   private int iFrameInterval = 2;
   //for disable video
   private final FpsLimiter fpsLimiter = new FpsLimiter();
-  private String type = CodecUtil.H264_MIME;
+  private String type = CodecUtil.H265_MIME;
   private FormatVideoEncoder formatVideoEncoder = FormatVideoEncoder.YUV420Dynamical;
   private int avcProfile = -1;
   private int avcProfileLevel = -1;
@@ -127,11 +127,11 @@ public class VideoEncoder extends BaseEncoder implements GetCameraData {
       videoFormat.setInteger(MediaFormat.KEY_COLOR_FORMAT,
           this.formatVideoEncoder.getFormatCodec());
       videoFormat.setInteger(MediaFormat.KEY_MAX_INPUT_SIZE, 0);
-      videoFormat.setInteger(MediaFormat.KEY_BIT_RATE, bitRate);
+      videoFormat.setInteger(MediaFormat.KEY_BIT_RATE, 16000000);
       videoFormat.setInteger(MediaFormat.KEY_FRAME_RATE, fps);
       videoFormat.setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, iFrameInterval);
       //Set CBR mode if supported by encoder.
-      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP && CodecUtil.isCBRModeSupported(encoder, type)) {
+      if (CodecUtil.isCBRModeSupported(encoder, type)) {
         Log.i(TAG, "set bitrate mode CBR");
         videoFormat.setInteger(MediaFormat.KEY_BITRATE_MODE,
             MediaCodecInfo.EncoderCapabilities.BITRATE_MODE_CBR);
