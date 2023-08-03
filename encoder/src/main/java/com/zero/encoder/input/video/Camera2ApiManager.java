@@ -49,8 +49,6 @@ import android.view.TextureView;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.annotation.RequiresApi;
-
-import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -60,12 +58,7 @@ import java.util.concurrent.Semaphore;
 import static android.hardware.camera2.CameraMetadata.LENS_FACING_FRONT;
 import static com.zero.encoder.input.video.CameraHelper.*;
 
-import static java.net.Proxy.Type.HTTP;
-
 import com.zero.encoder.utils.CompareSizesByArea;
-
-import org.apache.http.params.HttpConnectionParams;
-import org.json.JSONException;
 
 /**
  * Created by pedro on 4/03/17.
@@ -80,7 +73,6 @@ import org.json.JSONException;
  * https://github.com/google/grafika
  */
 
-@RequiresApi(api = Build.VERSION_CODES.LOLLIPOP)
 public class Camera2ApiManager extends CameraDevice.StateCallback {
 
   private final String TAG = "Camera2ApiManager";
@@ -101,7 +93,7 @@ public class Camera2ApiManager extends CameraDevice.StateCallback {
   private boolean lanternEnable = false;
   private boolean videoStabilizationEnable = false;
   private boolean opticalVideoStabilizationEnable = false;
-  private boolean autoFocusEnabled = false;
+  private boolean autoFocusEnabled = true;
   private boolean running = false;
   private int fps = 60;
   private final Semaphore semaphore = new Semaphore(0);
@@ -122,6 +114,7 @@ public class Camera2ApiManager extends CameraDevice.StateCallback {
   private boolean faceDetectionEnabled = false;
   private int faceDetectionMode;
   private ImageReader imageReader;
+  private float zoom = 1.0F;
 
   public Camera2ApiManager(Context context) {
     cameraManager = (CameraManager) context.getSystemService(Context.CAMERA_SERVICE);
@@ -132,10 +125,11 @@ public class Camera2ApiManager extends CameraDevice.StateCallback {
     this.textureView = textureView;
   }
 
-  public void prepareCamera(SurfaceView surfaceView, Surface surface, int fps) {
+  public void prepareCamera(SurfaceView surfaceView, Surface surface, int fps, float zoom) {
     this.surfaceView = surfaceView;
     this.surfaceEncoder = surface;
     this.fps = fps;
+    this.zoom = zoom;
     prepared = true;
   }
 
@@ -232,24 +226,19 @@ public class Camera2ApiManager extends CameraDevice.StateCallback {
     return surface;
   }
 
-  int REQUESTED_CAPTURE_FPS = 60; // Set desired capture fps
-  long REQUESTED_SENSOR_EXPOSURE_TIME = 900000;
-  int REQUESTED_SENSOR_SENSITIVITY = 3200;
-  int REQUESTED_CONTROL_AE_MODE = CameraMetadata.CONTROL_AE_MODE_OFF;
   private CaptureRequest drawSurface(List<Surface> surfaces) {
     try {
       builderInputSurface = cameraDevice.createCaptureRequest(CameraDevice.TEMPLATE_PREVIEW);
       for (Surface surface : surfaces) if (surface != null) builderInputSurface.addTarget(surface);
-      builderInputSurface.set(CaptureRequest.CONTROL_AE_MODE, REQUESTED_CONTROL_AE_MODE);
-//      builderInputSurface.set(CaptureRequest.CONTROL_AWB_MODE, CameraMetadata.CONTROL_AWB_MODE_AUTO);
+      builderInputSurface.set(CaptureRequest.CONTROL_AE_MODE, CameraMetadata.CONTROL_AE_MODE_OFF);
+      builderInputSurface.set(CaptureRequest.CONTROL_AWB_MODE, CameraMetadata.CONTROL_AWB_MODE_OFF);
       /** In order to use the next line, the CONTROL_AE_MODE value should be set to CONTROL_AE_MODE_OFF */
-      builderInputSurface.set(CaptureRequest.SENSOR_EXPOSURE_TIME, REQUESTED_SENSOR_EXPOSURE_TIME); //1000000 - 1ms
-      builderInputSurface.set(CaptureRequest.SENSOR_SENSITIVITY, REQUESTED_SENSOR_SENSITIVITY);
-//      builderInputSurface.set(CaptureRequest.SENSOR_FRAME_DURATION, 10000000L);
-      builderInputSurface.set(CaptureRequest.CONTROL_AE_TARGET_FPS_RANGE,
-              new Range<>(REQUESTED_CAPTURE_FPS, REQUESTED_CAPTURE_FPS));
+      builderInputSurface.set(CaptureRequest.SENSOR_EXPOSURE_TIME, 100000000L); //1000000 - 1ms
+      builderInputSurface.set(CaptureRequest.SENSOR_SENSITIVITY, 200);
+      builderInputSurface.set(CaptureRequest.SENSOR_FRAME_DURATION, 10000000L);
       setModeAuto(builderInputSurface);
       adaptFpsRange(fps, builderInputSurface);
+      setZoom(zoom);
       return builderInputSurface.build();
     } catch (CameraAccessException | IllegalStateException e) {
       Log.e(TAG, "Error", e);
@@ -268,7 +257,7 @@ public class Camera2ApiManager extends CameraDevice.StateCallback {
     if (fpsRanges != null && fpsRanges.size() > 0) {
       Range<Integer> closestRange = fpsRanges.get(0);
       int measure = Math.abs(closestRange.getLower() - expectedFps) + Math.abs(
-              closestRange.getUpper() - expectedFps);
+          closestRange.getUpper() - expectedFps);
       for (Range<Integer> range : fpsRanges) {
         if (CameraHelper.discardCamera2Fps(range, facing)) continue;
         if (range.getLower() <= expectedFps && range.getUpper() >= expectedFps) {
@@ -299,7 +288,7 @@ public class Camera2ApiManager extends CameraDevice.StateCallback {
       Range<Integer>[] fpsSupported = characteristics.get(CameraCharacteristics.CONTROL_AE_AVAILABLE_TARGET_FPS_RANGES);
       if (size != null) {
         StreamConfigurationMap streamConfigurationMap =
-                characteristics.get(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP);
+            characteristics.get(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP);
         List<Range<Integer>> list = new ArrayList<>();
         long fd = streamConfigurationMap.getOutputMinFrameDuration(SurfaceTexture.class, size);
         int maxFPS = (int)(10f / Float.parseFloat("0." + fd));
@@ -387,7 +376,7 @@ public class Camera2ApiManager extends CameraDevice.StateCallback {
       }
 
       StreamConfigurationMap streamConfigurationMap =
-              characteristics.get(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP);
+          characteristics.get(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP);
       if (streamConfigurationMap == null) return new Size[0];
       Size[] outputSizes = streamConfigurationMap.getOutputSizes(SurfaceTexture.class);
       Size largestSize = Collections.max(Arrays.asList(outputSizes), new CompareSizesByArea());
@@ -423,7 +412,7 @@ public class Camera2ApiManager extends CameraDevice.StateCallback {
 
     if (builderInputSurface != null) {
       builderInputSurface.set(CaptureRequest.CONTROL_VIDEO_STABILIZATION_MODE,
-              CaptureRequest.CONTROL_VIDEO_STABILIZATION_MODE_ON);
+          CaptureRequest.CONTROL_VIDEO_STABILIZATION_MODE_ON);
       videoStabilizationEnable = true;
     }
     return videoStabilizationEnable;
@@ -443,7 +432,7 @@ public class Camera2ApiManager extends CameraDevice.StateCallback {
     }
     if (builderInputSurface != null) {
       builderInputSurface.set(CaptureRequest.CONTROL_VIDEO_STABILIZATION_MODE,
-              CaptureRequest.CONTROL_VIDEO_STABILIZATION_MODE_OFF);
+          CaptureRequest.CONTROL_VIDEO_STABILIZATION_MODE_OFF);
       videoStabilizationEnable = false;
     }
   }
@@ -505,7 +494,7 @@ public class Camera2ApiManager extends CameraDevice.StateCallback {
         if (distance < 0) distance = 0f; //avoid invalid value
         builderInputSurface.set(CaptureRequest.LENS_FOCUS_DISTANCE, distance);
         cameraCaptureSession.setRepeatingRequest(builderInputSurface.build(),
-                faceDetectionEnabled ? cb : null, null);
+            faceDetectionEnabled ? cb : null, null);
       } catch (Exception e) {
         Log.e(TAG, "Error", e);
       }
@@ -516,14 +505,14 @@ public class Camera2ApiManager extends CameraDevice.StateCallback {
     CameraCharacteristics characteristics = getCameraCharacteristics();
     if (characteristics == null) return;
     Range<Integer> supportedExposure =
-            characteristics.get(CameraCharacteristics.CONTROL_AE_COMPENSATION_RANGE);
+        characteristics.get(CameraCharacteristics.CONTROL_AE_COMPENSATION_RANGE);
     if (supportedExposure != null && builderInputSurface != null) {
       if (value > supportedExposure.getUpper()) value = supportedExposure.getUpper();
       if (value < supportedExposure.getLower()) value = supportedExposure.getLower();
       try {
         builderInputSurface.set(CaptureRequest.CONTROL_AE_EXPOSURE_COMPENSATION, value);
         cameraCaptureSession.setRepeatingRequest(builderInputSurface.build(),
-                faceDetectionEnabled ? cb : null, null);
+            faceDetectionEnabled ? cb : null, null);
       } catch (Exception e) {
         Log.e(TAG, "Error", e);
       }
@@ -549,7 +538,7 @@ public class Camera2ApiManager extends CameraDevice.StateCallback {
     CameraCharacteristics characteristics = getCameraCharacteristics();
     if (characteristics == null) return 0;
     Range<Integer> supportedExposure =
-            characteristics.get(CameraCharacteristics.CONTROL_AE_COMPENSATION_RANGE);
+        characteristics.get(CameraCharacteristics.CONTROL_AE_COMPENSATION_RANGE);
     if (supportedExposure != null) {
       return supportedExposure.getUpper();
     }
@@ -560,7 +549,7 @@ public class Camera2ApiManager extends CameraDevice.StateCallback {
     CameraCharacteristics characteristics = getCameraCharacteristics();
     if (characteristics == null) return 0;
     Range<Integer> supportedExposure =
-            characteristics.get(CameraCharacteristics.CONTROL_AE_COMPENSATION_RANGE);
+        characteristics.get(CameraCharacteristics.CONTROL_AE_COMPENSATION_RANGE);
     if (supportedExposure != null) {
       return supportedExposure.getLower();
     }
@@ -577,31 +566,22 @@ public class Camera2ApiManager extends CameraDevice.StateCallback {
     float y = event.getY(pointerIndex);
 
     Rect touchRect = new Rect((int) (x - 100), (int) (y - 100),
-            (int) (x + 100), (int) (y + 100));
+        (int) (x + 100), (int) (y + 100));
     MeteringRectangle focusArea = new MeteringRectangle(touchRect, MeteringRectangle.METERING_WEIGHT_DONT_CARE);
     if (builderInputSurface != null) {
       try {
         //cancel any existing AF trigger (repeated touches, etc.)
-        builderInputSurface.set(CaptureRequest.CONTROL_AE_MODE, REQUESTED_CONTROL_AE_MODE);
-        builderInputSurface.set(CaptureRequest.CONTROL_AWB_MODE, CameraMetadata.CONTROL_AWB_MODE_AUTO);
-
         builderInputSurface.set(CaptureRequest.CONTROL_AF_TRIGGER, CameraMetadata.CONTROL_AF_TRIGGER_CANCEL);
         builderInputSurface.set(CaptureRequest.CONTROL_AF_MODE, CaptureRequest.CONTROL_AF_MODE_OFF);
         cameraCaptureSession.setRepeatingRequest(builderInputSurface.build(),
-                faceDetectionEnabled ? cb : null, null);
+            faceDetectionEnabled ? cb : null, null);
         builderInputSurface.set(CaptureRequest.CONTROL_AF_REGIONS, new MeteringRectangle[]{focusArea});
         builderInputSurface.set(CaptureRequest.CONTROL_MODE, CameraMetadata.CONTROL_MODE_AUTO);
         builderInputSurface.set(CaptureRequest.CONTROL_AF_MODE, CaptureRequest.CONTROL_AF_MODE_AUTO);
         builderInputSurface.set(CaptureRequest.CONTROL_AF_TRIGGER, CameraMetadata.CONTROL_AF_TRIGGER_START);
-        builderInputSurface.set(CaptureRequest.SENSOR_EXPOSURE_TIME, REQUESTED_SENSOR_EXPOSURE_TIME); //1000000 - 1ms
-
-        builderInputSurface.set(CaptureRequest.SENSOR_SENSITIVITY, REQUESTED_SENSOR_SENSITIVITY);
-//      builderInputSurface.set(CaptureRequest.SENSOR_FRAME_DURATION, 10000000L);
-        builderInputSurface.set(CaptureRequest.CONTROL_AE_TARGET_FPS_RANGE,
-                new Range<>(REQUESTED_CAPTURE_FPS, REQUESTED_CAPTURE_FPS));
-
+        builderInputSurface.set(CaptureRequest.SENSOR_EXPOSURE_TIME, 200000000L); //1000000 - 1ms
         cameraCaptureSession.setRepeatingRequest(builderInputSurface.build(),
-                faceDetectionEnabled ? cb : null, null);
+            faceDetectionEnabled ? cb : null, null);
       } catch (Exception e) {
         Log.e(TAG, "Error", e);
       }
@@ -649,7 +629,7 @@ public class Camera2ApiManager extends CameraDevice.StateCallback {
         try {
           builderInputSurface.set(CaptureRequest.FLASH_MODE, CameraMetadata.FLASH_MODE_TORCH);
           cameraCaptureSession.setRepeatingRequest(builderInputSurface.build(),
-                  faceDetectionEnabled ? cb : null, null);
+              faceDetectionEnabled ? cb : null, null);
           lanternEnable = true;
         } catch (Exception e) {
           Log.e(TAG, "Error", e);
@@ -674,7 +654,7 @@ public class Camera2ApiManager extends CameraDevice.StateCallback {
         try {
           builderInputSurface.set(CaptureRequest.FLASH_MODE, CameraMetadata.FLASH_MODE_OFF);
           cameraCaptureSession.setRepeatingRequest(builderInputSurface.build(),
-                  faceDetectionEnabled ? cb : null, null);
+              faceDetectionEnabled ? cb : null, null);
           lanternEnable = false;
         } catch (Exception e) {
           Log.e(TAG, "Error", e);
@@ -687,7 +667,7 @@ public class Camera2ApiManager extends CameraDevice.StateCallback {
     CameraCharacteristics characteristics = getCameraCharacteristics();
     if (characteristics == null) return;
     int[] supportedFocusModes =
-            characteristics.get(CameraCharacteristics.CONTROL_AF_AVAILABLE_MODES);
+        characteristics.get(CameraCharacteristics.CONTROL_AF_AVAILABLE_MODES);
     if (supportedFocusModes != null) {
       List<Integer> focusModesList = new ArrayList<>();
       for (int i : supportedFocusModes) focusModesList.add(i);
@@ -698,23 +678,23 @@ public class Camera2ApiManager extends CameraDevice.StateCallback {
             builderInputSurface.set(CaptureRequest.CONTROL_AF_TRIGGER, CameraMetadata.CONTROL_AF_TRIGGER_CANCEL);
             builderInputSurface.set(CaptureRequest.CONTROL_AF_MODE, CaptureRequest.CONTROL_AF_MODE_OFF);
             cameraCaptureSession.setRepeatingRequest(builderInputSurface.build(),
-                    faceDetectionEnabled ? cb : null, null);
+                faceDetectionEnabled ? cb : null, null);
             if (focusModesList.contains(CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_PICTURE)) {
               builderInputSurface.set(CaptureRequest.CONTROL_AF_MODE,
-                      CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_PICTURE);
+                  CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_PICTURE);
               cameraCaptureSession.setRepeatingRequest(builderInputSurface.build(),
-                      faceDetectionEnabled ? cb : null, null);
-              autoFocusEnabled = false;
+                  faceDetectionEnabled ? cb : null, null);
+              autoFocusEnabled = true;
             } else if (focusModesList.contains(CaptureRequest.CONTROL_AF_MODE_AUTO)) {
               builderInputSurface.set(CaptureRequest.CONTROL_AF_MODE,
-                      CaptureRequest.CONTROL_AF_MODE_AUTO);
+                  CaptureRequest.CONTROL_AF_MODE_AUTO);
               cameraCaptureSession.setRepeatingRequest(builderInputSurface.build(),
-                      faceDetectionEnabled ? cb : null, null);
-              autoFocusEnabled = false;
+                  faceDetectionEnabled ? cb : null, null);
+              autoFocusEnabled = true;
             } else {
               builderInputSurface.set(CaptureRequest.CONTROL_AF_MODE, focusModesList.get(0));
               cameraCaptureSession.setRepeatingRequest(builderInputSurface.build(),
-                      faceDetectionEnabled ? cb : null, null);
+                  faceDetectionEnabled ? cb : null, null);
               autoFocusEnabled = false;
             }
           }
@@ -729,16 +709,16 @@ public class Camera2ApiManager extends CameraDevice.StateCallback {
     CameraCharacteristics characteristics = getCameraCharacteristics();
     if (characteristics == null) return;
     int[] supportedFocusModes =
-            characteristics.get(CameraCharacteristics.CONTROL_AF_AVAILABLE_MODES);
+        characteristics.get(CameraCharacteristics.CONTROL_AF_AVAILABLE_MODES);
     if (supportedFocusModes != null) {
       if (builderInputSurface != null) {
         for (int mode : supportedFocusModes) {
           try {
             if (mode == CaptureRequest.CONTROL_AF_MODE_OFF) {
               builderInputSurface.set(CaptureRequest.CONTROL_AF_MODE,
-                      CaptureRequest.CONTROL_AF_MODE_OFF);
+                  CaptureRequest.CONTROL_AF_MODE_OFF);
               cameraCaptureSession.setRepeatingRequest(builderInputSurface.build(),
-                      faceDetectionEnabled ? cb : null, null);
+                  faceDetectionEnabled ? cb : null, null);
               autoFocusEnabled = false;
               return;
             }
@@ -811,24 +791,24 @@ public class Camera2ApiManager extends CameraDevice.StateCallback {
     try {
       cameraCaptureSession.stopRepeating();
       cameraCaptureSession.setRepeatingRequest(builderInputSurface.build(),
-              faceDetectionEnabled ? cb : null, null);
+          faceDetectionEnabled ? cb : null, null);
     } catch (CameraAccessException e) {
       Log.e(TAG, "Error", e);
     }
   }
 
   private final CameraCaptureSession.CaptureCallback cb =
-          new CameraCaptureSession.CaptureCallback() {
+      new CameraCaptureSession.CaptureCallback() {
 
-            @Override
-            public void onCaptureCompleted(@NonNull CameraCaptureSession session,
-                                           @NonNull CaptureRequest request, @NonNull TotalCaptureResult result) {
-              Face[] faces = result.get(CaptureResult.STATISTICS_FACES);
-              if (faceDetectorCallback != null) {
-                faceDetectorCallback.onGetFaces(faces, faceSensorScale, sensorOrientation);
-              }
-            }
-          };
+        @Override
+        public void onCaptureCompleted(@NonNull CameraCaptureSession session,
+            @NonNull CaptureRequest request, @NonNull TotalCaptureResult result) {
+          Face[] faces = result.get(CaptureResult.STATISTICS_FACES);
+          if (faceDetectorCallback != null) {
+            faceDetectorCallback.onGetFaces(faces, faceSensorScale, sensorOrientation);
+          }
+        }
+      };
 
   @SuppressLint("MissingPermission")
   public void openCameraId(String cameraId) {
@@ -892,7 +872,7 @@ public class Camera2ApiManager extends CameraDevice.StateCallback {
       if (textureView != null) {
         prepareCamera(textureView, surfaceEncoder, fps);
       } else if (surfaceView != null) {
-        prepareCamera(surfaceView, surfaceEncoder, fps);
+        prepareCamera(surfaceView, surfaceEncoder, fps, zoom);
       } else {
         prepareCamera(surfaceEncoder, fps);
       }
@@ -906,7 +886,7 @@ public class Camera2ApiManager extends CameraDevice.StateCallback {
     Range<Float> zoomRanges = null;
     //only camera limited or better support this feature.
     if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R &&
-            getLevelSupported() != CameraMetadata.INFO_SUPPORTED_HARDWARE_LEVEL_LEGACY) {
+        getLevelSupported() != CameraMetadata.INFO_SUPPORTED_HARDWARE_LEVEL_LEGACY) {
       zoomRanges = characteristics.get(CameraCharacteristics.CONTROL_ZOOM_RATIO_RANGE);
     }
     if (zoomRanges == null) {
@@ -934,7 +914,7 @@ public class Camera2ApiManager extends CameraDevice.StateCallback {
       try {
         builderInputSurface.set(CaptureRequest.LENS_FOCAL_LENGTH, level);
         cameraCaptureSession.setRepeatingRequest(builderInputSurface.build(),
-                faceDetectionEnabled ? cb : null, null);
+            faceDetectionEnabled ? cb : null, null);
       } catch (Exception e) {
         Log.e(TAG, "Error", e);
       }
@@ -942,6 +922,8 @@ public class Camera2ApiManager extends CameraDevice.StateCallback {
   }
 
   public void setZoom(float level) {
+    Log.d("TAG", "setZoom: " + level);
+    this.zoom = level;
     try {
       Range<Float> zoomRange = getZoomRange();
       //Avoid out range level
@@ -952,7 +934,7 @@ public class Camera2ApiManager extends CameraDevice.StateCallback {
       if (characteristics == null) return;
 
       if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R &&
-              getLevelSupported() != CameraMetadata.INFO_SUPPORTED_HARDWARE_LEVEL_LEGACY) {
+          getLevelSupported() != CameraMetadata.INFO_SUPPORTED_HARDWARE_LEVEL_LEGACY) {
         builderInputSurface.set(CaptureRequest.CONTROL_ZOOM_RATIO, level);
       } else {
         Rect rect = characteristics.get(CameraCharacteristics.SENSOR_INFO_ACTIVE_ARRAY_SIZE);
@@ -964,14 +946,14 @@ public class Camera2ApiManager extends CameraDevice.StateCallback {
         int croppedHeight = rect.height() - Math.round((float) rect.height() * ratio);
         //Finally, zoom represents the zoomed visible area
         Rect zoom = new Rect(croppedWidth / 2, croppedHeight / 2, rect.width() - croppedWidth / 2,
-                rect.height() - croppedHeight / 2);
+            rect.height() - croppedHeight / 2);
         builderInputSurface.set(CaptureRequest.SCALER_CROP_REGION, zoom);
       }
       cameraCaptureSession.setRepeatingRequest(builderInputSurface.build(),
-              faceDetectionEnabled ? cb : null, null);
+          faceDetectionEnabled ? cb : null, null);
       zoomLevel = level;
     } catch (CameraAccessException e) {
-      Log.e(TAG, "Error", e);
+      Log.e("TAG", "Error", e);
     }
   }
 
@@ -988,6 +970,7 @@ public class Camera2ApiManager extends CameraDevice.StateCallback {
           newLevel -= delta;
         }
         //This method avoid out of range
+        Log.d("TAG", "setZoom: Event");
         setZoom(newLevel);
       }
       fingerSpacing = currentFingerSpacing;
@@ -1071,7 +1054,7 @@ public class Camera2ApiManager extends CameraDevice.StateCallback {
       if (textureView != null) {
         prepareCamera(textureView, surfaceEncoder, fps);
       } else if (surfaceView != null) {
-        prepareCamera(surfaceView, surfaceEncoder, fps);
+        prepareCamera(surfaceView, surfaceEncoder, fps, zoom);
       } else {
         prepareCamera(surfaceEncoder, fps);
       }
@@ -1090,7 +1073,7 @@ public class Camera2ApiManager extends CameraDevice.StateCallback {
       if (textureView != null) {
         prepareCamera(textureView, surfaceEncoder, fps);
       } else if (surfaceView != null) {
-        prepareCamera(surfaceView, surfaceEncoder, fps);
+        prepareCamera(surfaceView, surfaceEncoder, fps, zoom);
       } else {
         prepareCamera(surfaceEncoder, fps);
       }
@@ -1125,11 +1108,11 @@ public class Camera2ApiManager extends CameraDevice.StateCallback {
 
   @Nullable
   private String getCameraIdForFacing(CameraManager cameraManager, CameraHelper.Facing facing)
-          throws CameraAccessException {
+      throws CameraAccessException {
     int selectedFacing = getFacing(facing);
     for (String cameraId : cameraManager.getCameraIdList()) {
       Integer cameraFacing =
-              cameraManager.getCameraCharacteristics(cameraId).get(CameraCharacteristics.LENS_FACING);
+          cameraManager.getCameraCharacteristics(cameraId).get(CameraCharacteristics.LENS_FACING);
       if (cameraFacing != null && cameraFacing == selectedFacing) {
         return cameraId;
       }
@@ -1163,15 +1146,13 @@ public class Camera2ApiManager extends CameraDevice.StateCallback {
 
   @Nullable
   private CameraCharacteristics getCharacteristicsForFacing(CameraManager cameraManager,
-                                                            CameraHelper.Facing facing) throws CameraAccessException {
+      CameraHelper.Facing facing) throws CameraAccessException {
     String cameraId = getCameraIdForFacing(cameraManager, facing);
     return cameraId != null ? cameraManager.getCameraCharacteristics(cameraId) : null;
   }
 
   private static int getFacing(CameraHelper.Facing facing) {
     return facing == CameraHelper.Facing.BACK ? CameraMetadata.LENS_FACING_BACK
-            : CameraMetadata.LENS_FACING_FRONT;
+        : CameraMetadata.LENS_FACING_FRONT;
   }
-
-
 }

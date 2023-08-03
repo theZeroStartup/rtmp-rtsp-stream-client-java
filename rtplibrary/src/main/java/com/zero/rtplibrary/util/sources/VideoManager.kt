@@ -8,6 +8,7 @@ import android.hardware.display.DisplayManager
 import android.hardware.display.VirtualDisplay
 import android.media.projection.MediaProjection
 import android.os.Build
+import android.util.Log
 import android.util.Range
 import android.util.Size
 import android.view.MotionEvent
@@ -268,6 +269,7 @@ class VideoManager(private val context: Context, private var source: Source) {
           camera1.setZoom(event)
         }
         Source.CAMERA2 -> {
+          Log.d("TAG", "setZoom: Video manager event")
           camera2.setZoom(event)
         }
         else -> {}
@@ -282,6 +284,7 @@ class VideoManager(private val context: Context, private var source: Source) {
           camera1.zoom = level.toInt()
         }
         Source.CAMERA2 -> {
+          Log.d("TAG", "setZoom: Video manager")
           camera2.zoom = level
         }
         else -> {}

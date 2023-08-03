@@ -63,24 +63,6 @@ abstract class StreamBase(context: Context, videoSource: VideoManager.Source,
   }
 
   /**
-   * Necessary only one time before start preview, stream or record.
-   * If you want change values stop preview, stream and record is necessary.
-   *
-   * @return True if success, False if failed
-   */
-  @JvmOverloads
-  fun prepareVideo(width: Int, height: Int, bitrate: Int, fps: Int = 30, iFrameInterval: Int = 2,
-    avcProfile: Int = -1, avcProfileLevel: Int = -1): Boolean {
-    val videoResult = videoManager.createVideoManager(width, height, fps)
-    if (videoResult) {
-      glInterface.setEncoderSize(width, height)
-      return videoEncoder.prepareVideoEncoder(width, height, fps, bitrate, 0,
-        iFrameInterval, FormatVideoEncoder.SURFACE, avcProfile, avcProfileLevel)
-    }
-    return videoResult
-  }
-
-  /**
    * Necessary only one time before start stream or record.
    * If you want change values stop stream and record is necessary.
    *

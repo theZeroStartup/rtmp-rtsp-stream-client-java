@@ -144,11 +144,28 @@ public abstract class Camera2Base implements GetAacData, GetVideoData, GetMicrop
     init(context);
   }
 
+
+  public Camera2Base(OpenGlView openGlView, float zoom) {
+    context = openGlView.getContext();
+    glInterface = openGlView;
+    glInterface.init();
+    init(context, zoom);
+  }
+
+
   private void init(Context context) {
     cameraManager = new Camera2ApiManager(context);
     videoEncoder = new VideoEncoder(this);
     setMicrophoneMode(MicrophoneMode.ASYNC);
     recordController = new AndroidMuxerRecordController();
+  }
+
+  private void init(Context context, float zoom) {
+    cameraManager = new Camera2ApiManager(context);
+    videoEncoder = new VideoEncoder(this);
+    setMicrophoneMode(MicrophoneMode.ASYNC);
+    recordController = new AndroidMuxerRecordController();
+    cameraManager.setZoom(zoom);
   }
 
   /**
@@ -312,28 +329,28 @@ public abstract class Camera2Base implements GetAacData, GetVideoData, GetMicrop
    * doesn't support any configuration seated or your device hasn't a H264 encoder).
    */
   public boolean prepareVideo(int width, int height, int fps, int bitrate, int iFrameInterval,
-      int rotation, int avcProfile, int avcProfileLevel) {
+      int rotation, int avcProfile, int avcProfileLevel, float zoom) {
     if (onPreview && glInterface != null && (width != previewWidth || height != previewHeight
         || fps != videoEncoder.getFps() || rotation != videoEncoder.getRotation())) {
       stopPreview();
       onPreview = true;
     }
     boolean result = videoEncoder.prepareVideoEncoder(width, height, fps, bitrate, rotation,
-        iFrameInterval, FormatVideoEncoder.SURFACE, avcProfile, avcProfileLevel);
+        iFrameInterval, FormatVideoEncoder.SURFACE, avcProfile, avcProfileLevel, zoom);
     prepareCameraManager();
     return result;
   }
 
   public boolean prepareVideo(int width, int height, int fps, int bitrate, int iFrameInterval,
-      int rotation) {
-    return prepareVideo(width, height, fps, bitrate, iFrameInterval, rotation, -1, -1);
+      int rotation, float zoom) {
+    return prepareVideo(width, height, fps, bitrate, iFrameInterval, rotation, -1, -1, zoom);
   }
 
   /**
    * backward compatibility reason
    */
-  public boolean prepareVideo(int width, int height, int fps, int bitrate, int rotation) {
-    return prepareVideo(width, height, fps, bitrate, 2, rotation);
+  public boolean prepareVideo(int width, int height, int fps, int bitrate, int rotation, float zoom) {
+    return prepareVideo(width, height, fps, bitrate, 2, rotation, zoom);
   }
 
   public boolean prepareVideo(int width, int height, int bitrate) {
@@ -383,9 +400,9 @@ public abstract class Camera2Base implements GetAacData, GetVideoData, GetMicrop
    * @return true if success, false if you get a error (Normally because the encoder selected
    * doesn't support any configuration seated or your device hasn't a H264 encoder).
    */
-  public boolean prepareVideo() {
+  public boolean prepareVideo(float zoom) {
     int rotation = CameraHelper.getCameraOrientation(context);
-    return prepareVideo(3840, 2160, 30, 1200 * 1024, rotation);
+    return prepareVideo(3840, 2160, 30, 1200 * 1024, rotation, zoom);
   }
 
   /**
@@ -969,7 +986,7 @@ public abstract class Camera2Base implements GetAacData, GetVideoData, GetMicrop
           videoEncoder.getFps());
     } else if (surfaceView != null) {
       cameraManager.prepareCamera(surfaceView, videoEncoder.getInputSurface(),
-          videoEncoder.getFps());
+          videoEncoder.getFps(), videoEncoder.getZoom());
     } else if (glInterface != null) {
     } else {
       cameraManager.prepareCamera(videoEncoder.getInputSurface(), videoEncoder.getFps());

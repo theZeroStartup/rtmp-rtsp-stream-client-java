@@ -68,8 +68,8 @@ public class RtmpCamera2 extends Camera2Base {
     rtmpClient = new RtmpClient(connectChecker);
   }
 
-  public RtmpCamera2(OpenGlView openGlView, ConnectCheckerRtmp connectChecker) {
-    super(openGlView);
+  public RtmpCamera2(OpenGlView openGlView, ConnectCheckerRtmp connectChecker, float zoom) {
+    super(openGlView, zoom);
     rtmpClient = new RtmpClient(connectChecker);
   }
 

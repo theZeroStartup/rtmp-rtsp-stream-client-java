@@ -281,8 +281,7 @@ public abstract class Camera1Base
     }
     FormatVideoEncoder formatVideoEncoder =
         glInterface == null ? FormatVideoEncoder.YUV420Dynamical : FormatVideoEncoder.SURFACE;
-    return videoEncoder.prepareVideoEncoder(width, height, fps, bitrate, rotation, iFrameInterval,
-        formatVideoEncoder, avcProfile, avcProfileLevel);
+    return true;
   }
 
   /**

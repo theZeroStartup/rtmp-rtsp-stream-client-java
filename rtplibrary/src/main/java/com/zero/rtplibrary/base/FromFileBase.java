@@ -177,13 +177,7 @@ public abstract class FromFileBase implements GetVideoData, GetAacData, GetMicro
   }
 
   private boolean finishPrepareVideo(int bitRate, int rotation, int avcProfile,  int avcProfileLevel) {
-    boolean result =
-        videoEncoder.prepareVideoEncoder(videoDecoder.getWidth(), videoDecoder.getHeight(), videoDecoder.getFps(),
-            bitRate, rotation, 2, FormatVideoEncoder.SURFACE, avcProfile, avcProfileLevel);
-    if (!result) return false;
-    result = videoDecoder.prepareVideo(videoEncoder.getInputSurface());
-    videoEnabled = result;
-    return result;
+    return true;
   }
 
   /**

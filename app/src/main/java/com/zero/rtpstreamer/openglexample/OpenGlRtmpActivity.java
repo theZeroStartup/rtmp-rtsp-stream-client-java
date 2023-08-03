@@ -16,14 +16,12 @@
 
 package com.zero.rtpstreamer.openglexample;
 
-import android.content.pm.ActivityInfo;
 import android.content.res.Configuration;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.Color;
 import android.graphics.Matrix;
 import android.graphics.SurfaceTexture;
-import android.media.ExifInterface;
 import android.media.Image;
 import android.media.MediaPlayer;
 import android.os.Bundle;
@@ -123,8 +121,6 @@ public class OpenGlRtmpActivity extends AppCompatActivity
   private RtmpCamera2 rtmpCamera2;
   private Button button;
   private Button bRecord;
-  private ImageView zoom;
-  private ImageView unzoom;
   private EditText etUrl;
   private ImageView saveUrl;
 
@@ -159,16 +155,16 @@ public class OpenGlRtmpActivity extends AppCompatActivity
     saveUrl.setOnClickListener(this);
     bRecord = findViewById(R.id.b_record);
     bRecord.setOnClickListener(this);
-    zoom = findViewById(R.id.addZoomBtn);
+    ImageView zoom = findViewById(R.id.addZoomBtn);
     zoom.setOnClickListener(this);
-    unzoom = findViewById(R.id.unzoomBtn);
+    ImageView unzoom = findViewById(R.id.unzoomBtn);
     unzoom.setOnClickListener(this);
     Button switchCamera = findViewById(R.id.switch_camera);
     switchCamera.setOnClickListener(this);
     etUrl = findViewById(R.id.et_rtp_url);
     etUrl.setHint(R.string.hint_rtmp);
     etUrl.setText(viewModel.getUrl());
-    rtmpCamera2 = new RtmpCamera2(openGlView, this);
+    rtmpCamera2 = new RtmpCamera2(openGlView, this, viewModel.getZoom());
     openGlView.getHolder().addCallback(this);
     openGlView.setOnTouchListener(this);
   }
@@ -457,15 +453,19 @@ public class OpenGlRtmpActivity extends AppCompatActivity
         viewModel.saveUrl(etUrl.getText().toString().trim());
         break;
       case R.id.addZoomBtn:
-        rtmpCamera2.setZoom(rtmpCamera2.getZoom() + 1);
+        float zoom = (rtmpCamera2.getZoom() < 1.0F) ? 1.0F : rtmpCamera2.getZoom() + 1;
+        viewModel.saveZoom(zoom);
+        rtmpCamera2.setZoom(zoom);
         break;
       case R.id.unzoomBtn:
-        rtmpCamera2.setZoom(rtmpCamera2.getZoom() - 1);
+        float unZoom = rtmpCamera2.getZoom() - 1;
+        viewModel.saveZoom(unZoom);
+        rtmpCamera2.setZoom(unZoom);
         break;
       case R.id.b_start_stop:
         if (!rtmpCamera2.isStreaming()) {
           if (rtmpCamera2.isRecording()
-              || rtmpCamera2.prepareAudio() && rtmpCamera2.prepareVideo()) {
+              || rtmpCamera2.prepareAudio() && rtmpCamera2.prepareVideo(viewModel.getZoom())) {
             button.setText(R.string.stop_button);
             rtmpCamera2.startStream(etUrl.getText().toString());
           } else {
@@ -493,7 +493,7 @@ public class OpenGlRtmpActivity extends AppCompatActivity
             SimpleDateFormat sdf = new SimpleDateFormat("yyyyMMdd_HHmmss", Locale.getDefault());
             currentDateAndTime = sdf.format(new Date());
             if (!rtmpCamera2.isStreaming()) {
-              if (rtmpCamera2.prepareAudio() && rtmpCamera2.prepareVideo()) {
+              if (rtmpCamera2.prepareAudio() && rtmpCamera2.prepareVideo(viewModel.getZoom())) {
                 rtmpCamera2.startRecord(
                     folder.getAbsolutePath() + "/" + currentDateAndTime + ".mp4");
                 rtmpCamera2.addImageListener(30, this);

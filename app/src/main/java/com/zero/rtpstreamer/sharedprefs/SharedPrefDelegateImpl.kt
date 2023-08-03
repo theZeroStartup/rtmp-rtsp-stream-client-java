@@ -10,7 +10,17 @@ class SharedPrefDelegateImpl(private val authSharedPrefs: SharedPreferenceUtils)
 
     companion object{
         const val BASE_URL = "base_url"
+        const val ZOOM = "zoom"
     }
+
+    override fun saveZoom(zoom: Float) {
+        authSharedPrefs.saveFloat(ZOOM, zoom)
+    }
+
+    override fun getZoom(): Float {
+        return authSharedPrefs.getFloat(ZOOM, 1.0F)
+    }
+
     override fun saveBaseUrl(url: String) {
         authSharedPrefs.saveString(BASE_URL, url)
     }

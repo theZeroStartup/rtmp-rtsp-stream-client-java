@@ -41,6 +41,15 @@ class OpenGlViewModel @Inject constructor(
         }
     }
 
+    fun saveZoom(zoom: Float){
+        dataSource.saveZoom(zoom)
+    }
+
+    fun getZoom(): Float {
+        return dataSource.getZoom()
+    }
+
+
     fun saveUrl(url: String) {
         dataSource.saveBaseUrl(url)
     }

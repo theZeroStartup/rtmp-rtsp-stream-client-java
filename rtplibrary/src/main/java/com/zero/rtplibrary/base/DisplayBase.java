@@ -160,17 +160,7 @@ public abstract class DisplayBase implements GetAacData, GetVideoData, GetMicrop
   public boolean prepareVideo(int width, int height, int fps, int bitrate, int rotation, int dpi,
       int avcProfile, int avcProfileLevel, int iFrameInterval) {
     this.dpi = dpi;
-    boolean result =
-        videoEncoder.prepareVideoEncoder(width, height, fps, bitrate, rotation, iFrameInterval,
-            FormatVideoEncoder.SURFACE, avcProfile, avcProfileLevel);
-    if (glInterface != null) {
-      if (rotation == 90 || rotation == 270) {
-        glInterface.setEncoderSize(videoEncoder.getHeight(), videoEncoder.getWidth());
-      } else {
-        glInterface.setEncoderSize(videoEncoder.getWidth(), videoEncoder.getHeight());
-      }
-    }
-    return result;
+    return true;
   }
 
   public boolean prepareVideo(int width, int height, int fps, int bitrate, int rotation, int dpi) {

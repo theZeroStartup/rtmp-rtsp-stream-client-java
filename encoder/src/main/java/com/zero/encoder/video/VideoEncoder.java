@@ -74,18 +74,14 @@ public class VideoEncoder extends BaseEncoder implements GetCameraData {
     TAG = "VideoEncoder";
   }
 
-  public boolean prepareVideoEncoder(int width, int height, int fps, int bitRate, int rotation,
-      int iFrameInterval, FormatVideoEncoder formatVideoEncoder) {
-    return prepareVideoEncoder(width, height, fps, bitRate, rotation, iFrameInterval,
-        formatVideoEncoder, -1, -1);
-  }
+  float zoom = 1.0F;
 
   /**
    * Prepare encoder with custom parameters
    */
   public boolean prepareVideoEncoder(int width, int height, int fps, int bitRate, int rotation,
       int iFrameInterval, FormatVideoEncoder formatVideoEncoder, int avcProfile,
-      int avcProfileLevel) {
+      int avcProfileLevel, float zoom) {
     this.width = width;
     this.height = height;
     this.fps = fps;
@@ -96,6 +92,7 @@ public class VideoEncoder extends BaseEncoder implements GetCameraData {
     this.avcProfile = avcProfile;
     this.avcProfileLevel = avcProfileLevel;
     isBufferMode = true;
+    this.zoom = zoom;
     MediaCodecInfo encoder = chooseEncoder(type);
     try {
       if (encoder != null) {
@@ -196,7 +193,7 @@ public class VideoEncoder extends BaseEncoder implements GetCameraData {
   public void reset() {
     stop(false);
     prepareVideoEncoder(width, height, fps, bitRate, rotation, iFrameInterval, formatVideoEncoder,
-        avcProfile, avcProfileLevel);
+        avcProfile, avcProfileLevel, zoom);
     restart();
   }
 
@@ -216,7 +213,7 @@ public class VideoEncoder extends BaseEncoder implements GetCameraData {
    */
   public boolean prepareVideoEncoder() {
     return prepareVideoEncoder(width, height, fps, bitRate, rotation, iFrameInterval,
-        formatVideoEncoder, avcProfile, avcProfileLevel);
+        formatVideoEncoder, avcProfile, avcProfileLevel, zoom);
   }
 
   @RequiresApi(api = Build.VERSION_CODES.KITKAT)
@@ -294,6 +291,14 @@ public class VideoEncoder extends BaseEncoder implements GetCameraData {
 
   public void setType(String type) {
     this.type = type;
+  }
+
+  public float getZoom() {
+    return zoom;
+  }
+
+  public void setZoom(float zoom) {
+    this.zoom = zoom;
   }
 
   @Override
