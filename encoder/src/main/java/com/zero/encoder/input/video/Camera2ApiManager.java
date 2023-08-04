@@ -230,12 +230,33 @@ public class Camera2ApiManager extends CameraDevice.StateCallback {
     try {
       builderInputSurface = cameraDevice.createCaptureRequest(CameraDevice.TEMPLATE_PREVIEW);
       for (Surface surface : surfaces) if (surface != null) builderInputSurface.addTarget(surface);
-      builderInputSurface.set(CaptureRequest.CONTROL_AE_MODE, CameraMetadata.CONTROL_AE_MODE_OFF);
+
+      // Setting following line to CONTROL_MODE_AUTO means that the camera will automatically adjust exposure, focus, and other settings.
+      // CONTROL_MODE_OFF means manual control
+      builderInputSurface.set(CaptureRequest.CONTROL_MODE, CameraMetadata.CONTROL_MODE_AUTO);
+
+      // AF - Auto Focus is set to auto and the camera automatically adjusts the focus on objects
+      builderInputSurface.set(CaptureRequest.CONTROL_AF_MODE, CameraMetadata.CONTROL_AF_MODE_AUTO);
+
+      //The camera will use a fixed SENSOR_EXPOSURE_TIME and SENSOR_SENSITIVITY, if CONTROL_AE_MODE_OFF
+      builderInputSurface.set(CaptureRequest.CONTROL_AE_MODE, CameraMetadata.CONTROL_AE_MODE_ON); // AE - Auto Exposure
+
+      //AWB - Auto White Balance set to CONTROL_AWB_MODE_OFF. Manual control
       builderInputSurface.set(CaptureRequest.CONTROL_AWB_MODE, CameraMetadata.CONTROL_AWB_MODE_OFF);
-      /** In order to use the next line, the CONTROL_AE_MODE value should be set to CONTROL_AE_MODE_OFF */
-      builderInputSurface.set(CaptureRequest.SENSOR_EXPOSURE_TIME, 100000000L); //1000000 - 1ms
-      builderInputSurface.set(CaptureRequest.SENSOR_SENSITIVITY, 200);
+
+      //Shutter speed. Values set in the format: 1000000 - 1ms. Currently at 100ms
+      builderInputSurface.set(CaptureRequest.SENSOR_EXPOSURE_TIME, 100000000L);
+
+//      The frame duration determines how long the sensor collects light for each frame, and it is closely related to the exposure time.
       builderInputSurface.set(CaptureRequest.SENSOR_FRAME_DURATION, 10000000L);
+
+      //ISO value. Set at close to lowest value right now. Ranges from 50 to 3200 in most devices.
+      builderInputSurface.set(CaptureRequest.SENSOR_SENSITIVITY, 200);
+
+      // Set AE mode to auto-exposure (AE will still be locked when this mode is set)
+      // Enable AE lock to keep the brightness constant
+      builderInputSurface.set(CaptureRequest.CONTROL_AE_LOCK, true);
+
       setModeAuto(builderInputSurface);
       adaptFpsRange(fps, builderInputSurface);
       setZoom(zoom);
