@@ -98,7 +98,7 @@ public class Camera2ApiManager extends CameraDevice.StateCallback {
   private int fps = 60;
   private final Semaphore semaphore = new Semaphore(0);
   private CameraCallbacks cameraCallbacks;
-
+  private Float focusDistance = null;
   //Face detector
   public interface FaceDetectorCallback {
     void onGetFaces(Face[] faces, Rect scaleSensor, int sensorOrientation);
@@ -226,6 +226,7 @@ public class Camera2ApiManager extends CameraDevice.StateCallback {
     return surface;
   }
 
+
   private CaptureRequest drawSurface(List<Surface> surfaces) {
     try {
       builderInputSurface = cameraDevice.createCaptureRequest(CameraDevice.TEMPLATE_PREVIEW);
@@ -233,37 +234,53 @@ public class Camera2ApiManager extends CameraDevice.StateCallback {
 
       // Setting following line to CONTROL_MODE_AUTO means that the camera will automatically adjust exposure, focus, and other settings.
       // CONTROL_MODE_OFF means manual control
-      builderInputSurface.set(CaptureRequest.CONTROL_MODE, CameraMetadata.CONTROL_MODE_AUTO);
+      builderInputSurface.set(CaptureRequest.CONTROL_MODE, CameraMetadata.CONTROL_MODE_OFF);
 
       // AF - Auto Focus is set to auto and the camera automatically adjusts the focus on objects
-      builderInputSurface.set(CaptureRequest.CONTROL_AF_MODE, CameraMetadata.CONTROL_AF_MODE_AUTO);
+      builderInputSurface.set(CaptureRequest.CONTROL_AF_MODE, CameraMetadata.CONTROL_AF_MODE_OFF);
+
+      CameraCharacteristics characteristics = getCameraCharacteristics();
+      float max = characteristics.get(CameraCharacteristics.LENS_INFO_HYPERFOCAL_DISTANCE);
+      builderInputSurface.set(CaptureRequest.LENS_FOCUS_DISTANCE, (focusDistance == null)? max:focusDistance);
 
       //The camera will use a fixed SENSOR_EXPOSURE_TIME and SENSOR_SENSITIVITY, if CONTROL_AE_MODE_OFF
-      builderInputSurface.set(CaptureRequest.CONTROL_AE_MODE, CameraMetadata.CONTROL_AE_MODE_ON); // AE - Auto Exposure
+      builderInputSurface.set(CaptureRequest.CONTROL_AE_MODE, CameraMetadata.CONTROL_AE_MODE_OFF); // AE - Auto Exposure
 
       //AWB - Auto White Balance set to CONTROL_AWB_MODE_OFF. Manual control
       builderInputSurface.set(CaptureRequest.CONTROL_AWB_MODE, CameraMetadata.CONTROL_AWB_MODE_OFF);
 
       //Shutter speed. Values set in the format: 1000000 - 1ms. Currently at 100ms
-      builderInputSurface.set(CaptureRequest.SENSOR_EXPOSURE_TIME, 100000000L);
+      builderInputSurface.set(CaptureRequest.SENSOR_EXPOSURE_TIME, 1900000L);
 
-//      The frame duration determines how long the sensor collects light for each frame, and it is closely related to the exposure time.
-      builderInputSurface.set(CaptureRequest.SENSOR_FRAME_DURATION, 10000000L);
+      //The frame duration determines how long the sensor collects light for each frame, and it is closely related to the exposure time.
+      builderInputSurface.set(CaptureRequest.SENSOR_FRAME_DURATION, 1900000L);
 
       //ISO value. Set at close to lowest value right now. Ranges from 50 to 3200 in most devices.
-      builderInputSurface.set(CaptureRequest.SENSOR_SENSITIVITY, 200);
+      builderInputSurface.set(CaptureRequest.SENSOR_SENSITIVITY, 3200);
 
       // Set AE mode to auto-exposure (AE will still be locked when this mode is set)
       // Enable AE lock to keep the brightness constant
       builderInputSurface.set(CaptureRequest.CONTROL_AE_LOCK, true);
 
-      setModeAuto(builderInputSurface);
-      adaptFpsRange(fps, builderInputSurface);
+      //Todo: Investigate if bottom line needed
+      //adaptFpsRange(fps, builderInputSurface);
       setZoom(zoom);
       return builderInputSurface.build();
     } catch (CameraAccessException | IllegalStateException e) {
       Log.e(TAG, "Error", e);
       return null;
+    }
+  }
+
+  public void setFocus(Float focusDistance){
+    if (builderInputSurface != null) {
+      builderInputSurface.set(CaptureRequest.LENS_FOCUS_DISTANCE, focusDistance);
+      try {
+        cameraCaptureSession.setRepeatingRequest(builderInputSurface.build(),
+                faceDetectionEnabled ? cb : null, null);
+      } catch (CameraAccessException e) {
+        throw new RuntimeException(e);
+      }
     }
   }
 
@@ -509,6 +526,7 @@ public class Camera2ApiManager extends CameraDevice.StateCallback {
 
   public void setFocusDistance(float distance) {
     CameraCharacteristics characteristics = getCameraCharacteristics();
+    focusDistance = distance;
     if (characteristics == null) return;
     if (builderInputSurface != null) {
       try {

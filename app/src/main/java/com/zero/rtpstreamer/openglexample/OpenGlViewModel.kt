@@ -41,6 +41,14 @@ class OpenGlViewModel @Inject constructor(
         }
     }
 
+    fun saveFocus(focusDistance: Float){
+        dataSource.saveFocus(focusDistance)
+    }
+
+    fun getFocus(): Float {
+        return dataSource.getFocus()
+    }
+
     fun saveZoom(zoom: Float){
         dataSource.saveZoom(zoom)
     }

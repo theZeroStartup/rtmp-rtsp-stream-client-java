@@ -22,6 +22,7 @@ import android.graphics.BitmapFactory;
 import android.graphics.Color;
 import android.graphics.Matrix;
 import android.graphics.SurfaceTexture;
+import android.hardware.camera2.CameraCharacteristics;
 import android.media.Image;
 import android.media.MediaPlayer;
 import android.os.Bundle;
@@ -93,6 +94,7 @@ import com.zero.rtmp.utils.ConnectCheckerRtmp;
 import com.zero.rtplibrary.rtmp.RtmpCamera2;
 import com.zero.rtplibrary.view.OpenGlView;
 import com.zero.rtpstreamer.R;
+import com.zero.rtpstreamer.databinding.ActivityOpenGlBinding;
 import com.zero.rtpstreamer.utils.PathUtils;
 
 import java.io.File;
@@ -120,7 +122,7 @@ public class OpenGlRtmpActivity extends AppCompatActivity
 
   private RtmpCamera2 rtmpCamera2;
   private Button button;
-  private Button bRecord;
+  private ImageView bRecord;
   private EditText etUrl;
   private ImageView saveUrl;
 
@@ -131,6 +133,7 @@ public class OpenGlRtmpActivity extends AppCompatActivity
 
   private OpenGlViewModel viewModel;
 
+  private ActivityOpenGlBinding binding;
 
   private static final SparseIntArray ORIENTATIONS = new SparseIntArray(4);
 
@@ -145,7 +148,8 @@ public class OpenGlRtmpActivity extends AppCompatActivity
   protected void onCreate(Bundle savedInstanceState) {
     super.onCreate(savedInstanceState);
     getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-    setContentView(R.layout.activity_open_gl);
+    binding = ActivityOpenGlBinding.inflate(getLayoutInflater());
+    setContentView(binding.getRoot());
     viewModel = new ViewModelProvider(this).get(OpenGlViewModel.class);
     folder = PathUtils.getRecordPath();
     openGlView = findViewById(R.id.surfaceView);
@@ -159,7 +163,7 @@ public class OpenGlRtmpActivity extends AppCompatActivity
     zoom.setOnClickListener(this);
     ImageView unzoom = findViewById(R.id.unzoomBtn);
     unzoom.setOnClickListener(this);
-    Button switchCamera = findViewById(R.id.switch_camera);
+    ImageView switchCamera = findViewById(R.id.switch_camera);
     switchCamera.setOnClickListener(this);
     etUrl = findViewById(R.id.et_rtp_url);
     etUrl.setHint(R.string.hint_rtmp);
@@ -167,6 +171,26 @@ public class OpenGlRtmpActivity extends AppCompatActivity
     rtmpCamera2 = new RtmpCamera2(openGlView, this, viewModel.getZoom());
     openGlView.getHolder().addCallback(this);
     openGlView.setOnTouchListener(this);
+  }
+
+
+  private void setupCameraFocusControls() {
+    CameraCharacteristics characteristics = rtmpCamera2.getCameraCharacteristics();
+
+    if (characteristics != null) {
+      Float minFocusDistance = characteristics.get(CameraCharacteristics.LENS_INFO_MINIMUM_FOCUS_DISTANCE);
+      Float maxFocusDistance = characteristics.get(CameraCharacteristics.LENS_INFO_HYPERFOCAL_DISTANCE);
+
+      binding.focusSlider.setValue(viewModel.getFocus());
+      binding.focusSlider.setValueFrom(maxFocusDistance);
+      binding.focusSlider.setValueTo(minFocusDistance);
+      rtmpCamera2.setFocusDistance(binding.focusSlider.getValue());
+
+      binding.focusSlider.addOnChangeListener((slider, value, fromUser) -> {
+        rtmpCamera2.setFocusDistance(value);
+        viewModel.saveFocus(value);
+      });
+    }
   }
 
   @Override
@@ -496,8 +520,8 @@ public class OpenGlRtmpActivity extends AppCompatActivity
               if (rtmpCamera2.prepareAudio() && rtmpCamera2.prepareVideo(viewModel.getZoom())) {
                 rtmpCamera2.startRecord(
                     folder.getAbsolutePath() + "/" + currentDateAndTime + ".mp4");
-                rtmpCamera2.addImageListener(30, this);
-                bRecord.setText(R.string.stop_record);
+                rtmpCamera2.addImageListener(1, this);
+                bRecord.setImageResource(R.drawable.baseline_stop_24);
                 Toast.makeText(this, "Recording... ", Toast.LENGTH_SHORT).show();
               } else {
                 Toast.makeText(this, "Error preparing stream, This device cant do it",
@@ -505,20 +529,20 @@ public class OpenGlRtmpActivity extends AppCompatActivity
               }
             } else {
               rtmpCamera2.startRecord(folder.getAbsolutePath() + "/" + currentDateAndTime + ".mp4");
-              bRecord.setText(R.string.stop_record);
+              bRecord.setImageResource(R.drawable.baseline_stop_24);
               Toast.makeText(this, "Recording... ", Toast.LENGTH_SHORT).show();
             }
           } catch (IOException e) {
             rtmpCamera2.stopRecord();
             PathUtils.updateGallery(this, folder.getAbsolutePath() + "/" + currentDateAndTime + ".mp4");
-            bRecord.setText(R.string.start_record);
+            bRecord.setImageResource(R.drawable.baseline_fiber_manual_record_24);
             Toast.makeText(this, e.getMessage(), Toast.LENGTH_SHORT).show();
           }
         } else {
           rtmpCamera2.stopRecord();
           rtmpCamera2.removeImageListener();
           PathUtils.updateGallery(this, folder.getAbsolutePath() + "/" + currentDateAndTime + ".mp4");
-          bRecord.setText(R.string.start_record);
+          bRecord.setImageResource(R.drawable.baseline_fiber_manual_record_24);
           Toast.makeText(this,
               "file " + currentDateAndTime + ".mp4 saved in " + folder.getAbsolutePath(),
               Toast.LENGTH_SHORT).show();
@@ -538,6 +562,7 @@ public class OpenGlRtmpActivity extends AppCompatActivity
   @Override
   public void surfaceChanged(SurfaceHolder surfaceHolder, int i, int i1, int i2) {
     rtmpCamera2.startPreview();
+    setupCameraFocusControls();
   }
 
   @Override
@@ -545,7 +570,7 @@ public class OpenGlRtmpActivity extends AppCompatActivity
     if (rtmpCamera2.isRecording()) {
       rtmpCamera2.stopRecord();
       PathUtils.updateGallery(this, folder.getAbsolutePath() + "/" + currentDateAndTime + ".mp4");
-      bRecord.setText(R.string.start_record);
+      bRecord.setImageResource(R.drawable.baseline_fiber_manual_record_24);
       Toast.makeText(this,
           "file " + currentDateAndTime + ".mp4 saved in " + folder.getAbsolutePath(),
           Toast.LENGTH_SHORT).show();

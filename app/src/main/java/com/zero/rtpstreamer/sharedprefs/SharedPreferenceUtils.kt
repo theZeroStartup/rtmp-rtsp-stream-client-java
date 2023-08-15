@@ -5,24 +5,12 @@ import android.content.SharedPreferences
 import androidx.security.crypto.EncryptedSharedPreferences
 import androidx.security.crypto.MasterKey
 
-private val defaultPrefKeyEncryptionScheme: EncryptedSharedPreferences.PrefKeyEncryptionScheme =
-    EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV
-private val defaultPrefValueEncryptionScheme: EncryptedSharedPreferences.PrefValueEncryptionScheme =
-    EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
-
 class SharedPreferenceUtils(
-    fileName: String = "PrefsZero",
-    applicationContext: Context,
-    prefKeyEncryptionScheme: EncryptedSharedPreferences.PrefKeyEncryptionScheme = defaultPrefKeyEncryptionScheme,
-    prefValueEncryptionScheme: EncryptedSharedPreferences.PrefValueEncryptionScheme = defaultPrefValueEncryptionScheme
+    fileName: String = "Streamer",
+    applicationContext: Context
 ) {
-    private var masterKey = MasterKey.Builder(applicationContext, MasterKey.DEFAULT_MASTER_KEY_ALIAS)
-        .setKeyScheme(MasterKey.KeyScheme.AES256_GCM)
-        .build()
 
-    private val sharedPreferences: SharedPreferences = EncryptedSharedPreferences.create(applicationContext,
-        fileName, masterKey, prefKeyEncryptionScheme, prefValueEncryptionScheme
-    )
+    private val sharedPreferences: SharedPreferences = applicationContext.getSharedPreferences(fileName, Context.MODE_PRIVATE)
 
     fun containsKey(key: String): Boolean = sharedPreferences.contains(key)
     fun getBoolean(key: String, defaultValue: Boolean): Boolean = sharedPreferences.getBoolean(key, defaultValue)
